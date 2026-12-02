@@ -721,9 +721,9 @@ export class McpServerFeature extends Feature {
   async cleanup() {
     this.log('Cleaning up MCP server feature...', 'info');
 
-    if (this.createRoute) {
-      await this.deleteResource('HTTPRoute', this.routeName);
-    }
+    // Unlike deploy, cleanup always attempts this delete regardless of createRoute: a
+    // previous deploy may have created the route under a config that had it true.
+    await this.deleteResource('HTTPRoute', this.routeName);
     if (this.tls) {
       await this.deleteResource(POLICY_KIND[this.edition], this.tlsPolicyName);
     }

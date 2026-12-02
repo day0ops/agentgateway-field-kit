@@ -1,0 +1,119 @@
+apiVersion: agentgateway.demo/v1
+kind: UseCase
+metadata:
+  name: mcp-connector-github
+  description: |
+    Lets each user connect their own GitHub account once, ahead of time, so agents can call GitHub's MCP server on their behalf without ever seeing the credential.
+
+    - Users connect GitHub from the Connectors page in the AGW UI
+    - The gateway injects each user's stored GitHub token into their MCP traffic, and returns a connect link to users who haven't connected yet
+  docs: https://docs.solo.io/agentgateway/kubernetes/latest/documentation/mcp/connectors/
+
+spec:
+  diagram: |
+    sequenceDiagram
+      participant Agent
+      participant AGW as agentgateway
+      participant ID as Identity service :7778
+      participant UI as AGW UI
+      participant GitHub as GitHub OAuth
+      participant MCP as GitHub MCP server
+      Agent->>AGW: tools/call (user JWT)
+      AGW->>ID: Look up user's GitHub grant
+      ID-->>AGW: No grant
+      AGW-->>Agent: Authorize GitHub to continue + connect link
+      Note over UI: User opens Connectors page
+      UI->>GitHub: OAuth authorize redirect
+      GitHub-->>UI: Authorization code
+      UI->>ID: Store grant
+      Agent->>AGW: Retry tools/call (user JWT)
+      AGW->>ID: Look up user's GitHub grant
+      ID-->>AGW: GitHub access token
+      AGW->>MCP: tools/call + GitHub token
+      MCP-->>Agent: Result
+  steps:
+    - title: Deploy Postgres for the identity service
+      description: |
+        Deploy a dedicated Postgres instance where the identity service stores users' connector grants.
+      features:
+        - name: postgres
+          config:
+            name: mcp-connector-github-postgres
+            user: identity
+            password: identity
+            database: identity
+
+    - title: Enable the identity service
+      description: |
+        Turn on the identity service and the AGW UI Connectors page, trust tokens from the AGW UI realm, and register a Keycloak client for agents to sign in with.
+      features:
+        - name: identity-service
+          config:
+            database:
+              postgres:
+                url: postgres://identity:identity@mcp-connector-github-postgres.agentgateway-system.svc.cluster.local:5432/identity?sslmode=disable
+            keycloak:
+              url: https://{{env.domains.core.keycloak}}
+              realm: agw-ui
+            uiUrl: https://{{env.domains.core.agentgatewayUi}}
+
+    - title: Add the GitHub connector
+      description: |
+        Expose GitHub's hosted MCP server at /github-connector behind a GitHub connector, and require a signed-in user on every request.
+      features:
+        - name: mcp-connector
+          config:
+            provider: github
+            jwt:
+              issuer: https://{{env.domains.core.keycloak}}/realms/agw-ui
+
+  tests:
+    - name: unauthenticated-request-rejected
+      description: An MCP request without a user token is rejected
+      steps:
+        - action: send-mcp-request
+          endpoint: /github-connector
+          method: tools/list
+        - action: verify
+          expect:
+            statusCode: 401
+
+    - name: tool-call-without-grant-returns-connect-link
+      description: |
+        Opens a browser to sign in to the agw-ui realm (use agw-admin), then calls a GitHub tool before connecting GitHub. The gateway answers with a link to connect GitHub instead of calling GitHub.
+      steps:
+        - action: get-token
+          keycloak:
+            realm: agw-ui
+            clientId: agw-connectors-agent
+            hostname: '{{env.domains.core.keycloak}}'
+        - action: send-mcp-request
+          endpoint: /github-connector
+          method: tools/call
+          auth: bearer
+          params:
+            name: get_me
+            arguments: {}
+        - action: verify
+          expect:
+            status: success
+            contains: Authorize GitHub to continue
+
+    - name: connect-github-in-ui
+      description: Connect GitHub from the AGW UI Connectors page (manual verification)
+      manual: true
+      steps:
+        - action: note
+          text: >
+            Open https://{{env.domains.core.agentgatewayUi}}/connectors and sign in as agw-admin.
+            Click Connect on the GitHub row and approve the GitHub consent screen.
+            Verify the row shows as Authorized.
+
+    - name: tool-call-after-grant-succeeds
+      description: Verify the same tool call succeeds once GitHub is connected (manual verification)
+      manual: true
+      steps:
+        - action: note
+          text: >
+            Re-run the tool-call-without-grant-returns-connect-link test, signing in as the same agw-admin user.
+            The response should now contain your GitHub user profile instead of the connect link.

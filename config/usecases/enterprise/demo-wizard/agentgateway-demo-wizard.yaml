@@ -461,6 +461,8 @@ spec:
         - name: gateway
           config:
             name: agentgateway-tenants
+            internetFacing: true
+            sourceRanges: '{{env.security.vpnSourceRanges}}'
             listeners:
               - name: http
                 port: 8080

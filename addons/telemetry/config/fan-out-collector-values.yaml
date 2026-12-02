@@ -20,7 +20,7 @@ config:
 
   exporters:
     otlp/agw-ui:
-      endpoint: solo-enterprise-telemetry-collector.agentgateway-system:4317
+      endpoint: enterprise-agentgateway-ui-telemetry-collector.agentgateway-system:4317
       tls:
         insecure: true
     otlp/tempo:

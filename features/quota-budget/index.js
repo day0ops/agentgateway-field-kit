@@ -258,6 +258,10 @@ export class QuotaBudgetFeature extends Feature {
       },
     });
 
+    if (!this.dryRun) {
+      await this.registerWithTelemetry('quota-management-https', this.namespace);
+    }
+
     const httprouteYaml = await fs.readFile(join(__dirname, 'config', 'httproute.yaml'), 'utf8');
     const httprouteDocs = yaml.loadAll(httprouteYaml).filter(Boolean);
     const corsFilter = this.config.enableCORS

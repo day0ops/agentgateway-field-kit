@@ -1,0 +1,120 @@
+apiVersion: agentgateway.demo/v1
+kind: UseCase
+metadata:
+  name: mcp-connector-atlassian
+  description: |
+    Lets each user connect their own Atlassian account once, ahead of time, so agents can call Jira on their behalf without ever seeing the credential.
+
+    - Users connect Atlassian from the Connectors page in the AGW UI
+    - The gateway injects each user's stored Atlassian token into their MCP traffic, and returns a connect link to users who haven't connected yet
+  docs: https://docs.solo.io/agentgateway/kubernetes/latest/documentation/mcp/connectors/
+
+spec:
+  diagram: |
+    sequenceDiagram
+      participant Agent
+      participant AGW as agentgateway
+      participant ID as Identity service :7778
+      participant UI as AGW UI
+      participant Atlassian as Atlassian OAuth
+      participant MCP as Atlassian MCP server
+      Agent->>AGW: tools/call (user JWT)
+      AGW->>ID: Look up user's Atlassian grant
+      ID-->>AGW: No grant
+      AGW-->>Agent: Authorize Atlassian to continue + connect link
+      Note over UI: User opens Connectors page
+      UI->>Atlassian: OAuth authorize redirect
+      Atlassian-->>UI: Authorization code
+      UI->>ID: Store grant
+      Agent->>AGW: Retry tools/call (user JWT)
+      AGW->>ID: Look up user's Atlassian grant
+      ID-->>AGW: Atlassian access token
+      AGW->>MCP: tools/call + Atlassian token
+      MCP-->>Agent: Result
+  steps:
+    - title: Deploy Postgres for the identity service
+      description: |
+        Deploy a dedicated Postgres instance where the identity service stores users' connector grants.
+      features:
+        - name: postgres
+          config:
+            name: mcp-connector-atlassian-postgres
+            user: identity
+            password: identity
+            database: identity
+
+    - title: Enable the identity service
+      description: |
+        Turn on the identity service and the AGW UI Connectors page, trust tokens from the AGW UI realm, and register a Keycloak client for agents to sign in with.
+      features:
+        - name: identity-service
+          config:
+            database:
+              postgres:
+                url: postgres://identity:identity@mcp-connector-atlassian-postgres.agentgateway-system.svc.cluster.local:5432/identity?sslmode=disable
+            keycloak:
+              url: https://{{env.domains.core.keycloak}}
+              realm: agw-ui
+            uiUrl: https://{{env.domains.core.agentgatewayUi}}
+
+    - title: Add the Atlassian connector
+      description: |
+        Expose Atlassian's hosted MCP server at /atlassian-connector behind an Atlassian connector, and require a signed-in user on every request.
+      features:
+        - name: mcp-connector
+          config:
+            provider: atlassian
+            uiUrl: https://{{env.domains.core.agentgatewayUi}}
+            jwt:
+              issuer: https://{{env.domains.core.keycloak}}/realms/agw-ui
+
+  tests:
+    - name: unauthenticated-request-rejected
+      description: An MCP request without a user token is rejected
+      steps:
+        - action: send-mcp-request
+          endpoint: /atlassian-connector
+          method: tools/list
+        - action: verify
+          expect:
+            statusCode: 401
+
+    - name: tool-call-without-grant-returns-connect-link
+      description: |
+        Opens a browser to sign in to the agw-ui realm (use agw-admin), then calls an Atlassian tool before connecting Atlassian. The gateway answers with a link to connect Atlassian instead of calling Atlassian.
+      steps:
+        - action: get-token
+          keycloak:
+            realm: agw-ui
+            clientId: agw-connectors-agent
+            hostname: '{{env.domains.core.keycloak}}'
+        - action: send-mcp-request
+          endpoint: /atlassian-connector
+          method: tools/call
+          auth: bearer
+          params:
+            name: atlassianUserInfo
+            arguments: {}
+        - action: verify
+          expect:
+            status: success
+            contains: Authorize Atlassian to continue
+
+    - name: connect-atlassian-in-ui
+      description: Connect Atlassian from the AGW UI Connectors page (manual verification)
+      manual: true
+      steps:
+        - action: note
+          text: >
+            Open https://{{env.domains.core.agentgatewayUi}}/connectors and sign in as agw-admin.
+            Click Connect on the Atlassian row and approve the Atlassian consent screen.
+            Verify the row shows as Authorized.
+
+    - name: tool-call-after-grant-succeeds
+      description: Verify the same tool call succeeds once Atlassian is connected (manual verification)
+      manual: true
+      steps:
+        - action: note
+          text: >
+            Re-run the tool-call-without-grant-returns-connect-link test, signing in as the same agw-admin user.
+            The response should now contain your Atlassian account info instead of the connect link.

@@ -70,6 +70,8 @@ import { HttpbinBackendFeature } from './httpbin-backend/index.js';
 import { OauthIssuerRouteFeature } from './oauth-issuer-route/index.js';
 import { AuthOnlyMcpFeature } from './auth-only-mcp/index.js';
 import { PostgresFeature } from './postgres/index.js';
+import { IdentityServiceFeature } from './identity-service/index.js';
+import { McpConnectorFeature } from './mcp-connector/index.js';
 import { AgentgatewayDemoWizardFeature } from './agentgateway-demo-wizard/index.js';
 
 // Register all features
@@ -132,6 +134,8 @@ FeatureManager.register('oauth-token-exchange', OauthTokenExchangeFeature);
 FeatureManager.register('traffic-policy', TrafficPolicyFeature);
 FeatureManager.register('httpbin-backend', HttpbinBackendFeature);
 FeatureManager.register('postgres', PostgresFeature);
+FeatureManager.register('identity-service', IdentityServiceFeature);
+FeatureManager.register('mcp-connector', McpConnectorFeature);
 FeatureManager.register('oauth-issuer-route', OauthIssuerRouteFeature);
 FeatureManager.register('auth-only-mcp', AuthOnlyMcpFeature);
 FeatureManager.register('agentgateway-demo-wizard', AgentgatewayDemoWizardFeature);
@@ -199,4 +203,6 @@ export {
   HttpbinBackendFeature,
   OauthIssuerRouteFeature,
   AuthOnlyMcpFeature,
+  IdentityServiceFeature,
+  McpConnectorFeature,
 };

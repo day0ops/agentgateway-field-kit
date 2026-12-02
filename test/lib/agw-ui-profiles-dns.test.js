@@ -29,7 +29,6 @@ describe('agentgateway-with-observability real DNS wiring', () => {
     expect(byName('external-dns').config.domainFilter).toBe('day0ops.com');
     expect(profile.ui.enabled).toBe(true);
     expect(profile.ui.hostname).toBe('agw-ui.agw.lab.day0ops.com');
-    expect(profile.ui.applyGatewayTracingPolicy).toBe(false);
     expect(byName('telemetry').config.grafanaHostname).toBe('grafana.agw.lab.day0ops.com');
   });
 });

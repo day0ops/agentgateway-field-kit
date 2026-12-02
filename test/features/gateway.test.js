@@ -42,6 +42,31 @@ describe('GatewayFeature edition-aware defaults', () => {
   });
 });
 
+describe('GatewayFeature internetFacing', () => {
+  test('omitting internetFacing leaves spec.infrastructure unset (no regression - AWS LBC defaults to internal)', async () => {
+    const docs = await FeatureManager.deploy('gateway', {}, { dryRun: true });
+    const gateway = yaml.load(docs[0]);
+    expect(gateway.spec.infrastructure).toBeUndefined();
+  });
+
+  test('internetFacing: true sets infrastructure.annotations for an internet-facing NLB', async () => {
+    const docs = await FeatureManager.deploy(
+      'gateway',
+      { internetFacing: true, sourceRanges: ['10.0.0.0/8'] },
+      { dryRun: true }
+    );
+    const gateway = yaml.load(docs[0]);
+    expect(gateway.spec.infrastructure.annotations).toEqual({
+      'service.beta.kubernetes.io/aws-load-balancer-type': 'external',
+      'service.beta.kubernetes.io/aws-load-balancer-nlb-target-type': 'ip',
+      'service.beta.kubernetes.io/aws-load-balancer-scheme': 'internet-facing',
+      'service.beta.kubernetes.io/aws-load-balancer-target-group-attributes':
+        'preserve_client_ip.enabled=true',
+      'service.beta.kubernetes.io/load-balancer-source-ranges': '10.0.0.0/8',
+    });
+  });
+});
+
 describe('GatewayFeature tls passthrough', () => {
   test('omitting tls leaves spec.tls unset (no regression for existing use cases)', async () => {
     const docs = await FeatureManager.deploy('gateway', {}, { dryRun: true });
@@ -134,7 +159,7 @@ describe('GatewayFeature registerWithTelemetry', () => {
     policies = {
       'logging-policy': { spec: { targetRefs: [] } },
       'tracing-policy': { spec: { targetRefs: [] } },
-      'tracing-agw-ui': { spec: { targetRefs: [] } },
+      'gateway-tracing-to-agw-ui': { spec: { targetRefs: [] } },
     };
     originalKubectl = KubernetesHelper.kubectl;
     KubernetesHelper.kubectl = async args => {
@@ -156,7 +181,7 @@ describe('GatewayFeature registerWithTelemetry', () => {
     KubernetesHelper.kubectl = originalKubectl;
   });
 
-  test('appends the new Gateway to logging-policy/tracing-policy/tracing-agw-ui targetRefs', async () => {
+  test('appends the new Gateway to logging-policy/tracing-policy/gateway-tracing-to-agw-ui targetRefs', async () => {
     await FeatureManager.deploy('gateway', { name: 'governance-gateway' }, { dryRun: false });
 
     const patchCalls = calls.filter(args => args[0] === 'patch');
@@ -184,10 +209,13 @@ describe('GatewayFeature registerWithTelemetry', () => {
     ];
     await FeatureManager.deploy('gateway', { name: 'governance-gateway' }, { dryRun: false });
 
-    // Only tracing-policy and tracing-agw-ui (not yet registered) get patched.
+    // Only tracing-policy and gateway-tracing-to-agw-ui (not yet registered) get patched.
     const patchCalls = calls.filter(args => args[0] === 'patch');
     expect(patchCalls).toHaveLength(2);
-    expect(patchCalls.map(args => args[2]).sort()).toEqual(['tracing-agw-ui', 'tracing-policy']);
+    expect(patchCalls.map(args => args[2]).sort()).toEqual([
+      'gateway-tracing-to-agw-ui',
+      'tracing-policy',
+    ]);
   });
 
   test('skips entirely for a Gateway outside agentgateway-system (targetRefs cannot cross namespaces)', async () => {

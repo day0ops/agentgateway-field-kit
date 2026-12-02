@@ -48,6 +48,10 @@ export TENANT_GLOBEX_CLIENT_SECRET=    # demo-wizard usecase's globex org realm 
 export TENANT_INITECH_CLIENT_SECRET=   # demo-wizard usecase's initech org realm client secret, defaults to 'initech-team-dev-secret' otherwise - same spec.tests caveat as TENANT_ACME_CLIENT_SECRET above
 export GITHUB_ISSUER_CLIENT_ID=        # elicitation-oauth-flow usecase's GitHub OAuth App (live consent flow)
 export GITHUB_ISSUER_CLIENT_SECRET=
+export AGW_DEMO_GITHUB_CONNECTOR_CLIENT_ID=  # mcp-connector-github usecase's GitHub OAuth App, required to deploy it at all
+export AGW_DEMO_GITHUB_CONNECTOR_CLIENT_SECRET=
+export AGW_DEMO_ATLASSIAN_CONNECTOR_CLIENT_ID=  # mcp-connector-atlassian usecase's Atlassian OAuth client - optional, auto-registered via DCR against auth.atlassian.com if unset
+export AGW_DEMO_ATLASSIAN_CONNECTOR_CLIENT_SECRET=  # optional for the same reason, paired with the above
 export WIZARD_URL=                     # agentgateway-demo-wizard E2E suite - the deployed wizard's hostname, e.g. https://wizard.agw.lab.day0ops.com
 export PAYPAL_SANDBOX_EMAIL=           # agentgateway-demo-wizard E2E suite's Interactive Elicitation test - PayPal sandbox buyer account
 export PAYPAL_SANDBOX_PASSWORD=
@@ -87,7 +91,7 @@ Features live in `features/<name>/index.js` (one capability per directory), addo
 
 Two editions: **enterprise** (default, needs `ENTERPRISE_AGENTGATEWAY_LICENSE`) and **opensource** (opt-in via `spec.edition: opensource`). This picks which Helm chart/CRDs get installed and which CRD group features emit.
 
-Most features work on both editions unmodified. Some are enterprise-only because no equivalent OSS CRD exists - check a feature's `SUPPORTED_EDITIONS` static field in `features/<name>/index.js` (default: both) rather than assuming from this list, since it grows as features are added. Enterprise-only as of this writing: `apikey-auth`, `auth-only-mcp`, `budget-limits`, `direct-response`, `elicitation-backend`, `f5-guardrail`, `llm-cost-tracking`, `mcp-eager-auth-auth0`, `mcp-eager-auth-entra`, `mcp-eager-auth-okta`, `mcp-eager-auth-pingfederate`, the `entMcp` family (`mcp-enterprise`, `mcp-guardrails`), `multi-org-jwt-auth`, `oauth-access-token-validation`, `oauth-authorization-code`, `oauth-issuer-route`, `oauth-token-exchange`, `obo-token-exchange`, `opa-authz`, `openfga-authz`, `quota-budget`, `quota-ratelimit`, `token-exchange`, `traffic-policy`.
+Most features work on both editions unmodified. Some are enterprise-only because no equivalent OSS CRD exists - check a feature's `SUPPORTED_EDITIONS` static field in `features/<name>/index.js` (default: both) rather than assuming from this list, since it grows as features are added. Enterprise-only as of this writing: `apikey-auth`, `auth-only-mcp`, `budget-limits`, `direct-response`, `elicitation-backend`, `f5-guardrail`, `identity-service`, `llm-cost-tracking`, `mcp-connector`, `mcp-eager-auth-auth0`, `mcp-eager-auth-entra`, `mcp-eager-auth-okta`, `mcp-eager-auth-pingfederate`, the `entMcp` family (`mcp-enterprise`, `mcp-guardrails`), `multi-org-jwt-auth`, `oauth-access-token-validation`, `oauth-authorization-code`, `oauth-issuer-route`, `oauth-token-exchange`, `obo-token-exchange`, `opa-authz`, `openfga-authz`, `quota-budget`, `quota-ratelimit`, `token-exchange`, `traffic-policy`.
 
 Usecase names resolve to the enterprise edition by default; use an `opensource/...` prefix to pick the OSS version when both exist.
 

@@ -20,6 +20,8 @@ const ENTERPRISE_ONLY_FEATURES = [
   'mcp-guardrails',
   'traffic-policy',
   'f5-guardrail',
+  'identity-service',
+  'mcp-connector',
 ];
 
 describe('Enterprise-only feature tagging', () => {

@@ -2,6 +2,8 @@ import { test, expect, describe } from 'bun:test';
 import yaml from 'js-yaml';
 import '../../features/index.js';
 import { FeatureManager } from '../../src/lib/feature.js';
+import { KubernetesHelper } from '../../src/lib/common.js';
+import { McpServerFeature } from '../../features/mcp-server/index.js';
 
 function findDoc(docs, kind, name) {
   return docs.map(d => yaml.load(d)).find(d => d.kind === kind && d.metadata.name === name);
@@ -106,6 +108,35 @@ describe('McpServerFeature createRoute', () => {
     );
     expect(findDoc(docs, 'HTTPRoute', 'mcp')).toBeUndefined();
     expect(findDoc(docs, 'EnterpriseAgentgatewayBackend', 'mcp-backend')).toBeTruthy();
+  });
+
+  test('cleanup() deletes the HTTPRoute even when createRoute: false, in case an earlier deploy created one under a different config', async () => {
+    // Regression guard: a step whose config was later changed to createRoute: false (or
+    // was always false) can still have an HTTPRoute left over from a prior deploy that had
+    // it true. Mirroring the deploy-time flag on the cleanup side made that route permanently
+    // undeletable. kubectl delete --ignore-not-found is a safe no-op either way.
+    const calls = [];
+    const originalKubectl = KubernetesHelper.kubectl;
+    KubernetesHelper.kubectl = async args => {
+      calls.push(args);
+      return { exitCode: 0, stdout: '', stderr: '' };
+    };
+    try {
+      const feature = new McpServerFeature('mcp-server', {
+        namespace: 'agentgateway-system',
+        deployServer: false,
+        createRoute: false,
+        routeName: 'mcp-modes-workloads',
+      });
+      await feature.cleanup();
+    } finally {
+      KubernetesHelper.kubectl = originalKubectl;
+    }
+
+    const routeDeletes = calls.filter(
+      args => args[0] === 'delete' && args[1] === 'HTTPRoute' && args[2] === 'mcp-modes-workloads'
+    );
+    expect(routeDeletes).toHaveLength(1);
   });
 });
 

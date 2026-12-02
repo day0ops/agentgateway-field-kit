@@ -100,6 +100,10 @@ spec:
     serviceType: ClusterIP
     hostname: '{{env.domains.core.agentgatewayUi}}'
     sourceRanges: '{{env.security.vpnSourceRanges}}'
+    tracingBackend:
+      name: fan-out-collector
+      namespace: telemetry
+      port: 4317
     tls:
       enabled: true
       secretName: agw-ui-tls
@@ -108,7 +112,6 @@ spec:
       enabled: true
       issuerUrl: https://{{env.domains.core.keycloak}}/realms/agw-ui
       backendClientSecret: agw-ui-backend-secret
-    applyGatewayTracingPolicy: false
     features:
       costManagement:
         enabled: true
