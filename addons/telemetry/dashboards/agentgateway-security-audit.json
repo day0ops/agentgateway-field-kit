@@ -718,6 +718,448 @@
         "x": 0,
         "y": 40
       },
+      "id": 5022,
+      "panels": [],
+      "title": "Third-party Guardrails",
+      "type": "row"
+    },
+    {
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 41
+      },
+      "id": 5023,
+      "options": {
+        "content": "**Populated by guardrail adapters that emit the `guardrail.*` metric contract** (today `f5-guardrail`). Shows vendor-side detail agentgateway cannot see: which risk categories fired, vendor latency, and vendor failures. Use the provider filter above to focus on one vendor.",
+        "mode": "markdown"
+      },
+      "title": "",
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Content evaluations performed by the guardrail vendor.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 44
+      },
+      "id": 5024,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "title": "Evaluations (24h)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum(increase(guardrail_evaluations_total{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\"}[24h])) or vector(0)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Evaluations where the vendor decided to block, including fail-closed denials when an evaluation failed.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 44
+      },
+      "id": 5025,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "title": "Denied (24h)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum(increase(guardrail_evaluations_total{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\", guardrail_decision_type=\"deny\"}[24h])) or vector(0)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Evaluations where the vendor redacted content in place.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 44
+      },
+      "id": 5026,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "title": "Modified (24h)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum(increase(guardrail_evaluations_total{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\", guardrail_decision_type=\"modify\"}[24h])) or vector(0)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Evaluations decided by a failure (vendor timeout, vendor HTTP error, unreachable vendor, invalid vendor response, or a malformed webhook request) rather than a vendor verdict.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 44
+      },
+      "id": 5027,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "title": "Failed Evaluations (24h)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum(increase(guardrail_evaluations_total{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\", error_type!=\"\"}[24h])) or vector(0)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Evaluation rate by decision and whether the input or output was scanned.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "id": 5028,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "title": "Evaluations by Decision",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (guardrail_decision_type, guardrail_target_type) (rate(guardrail_evaluations_total{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\"}[$__rate_interval]))",
+          "legendFormat": "{{guardrail_decision_type}} / {{guardrail_target_type}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Vendor evaluation latency per provider.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "unit": "s"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "id": 5029,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "title": "Evaluation Latency (p50 / p95)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le, guardrail_provider_name) (rate(guardrail_evaluation_duration_seconds_bucket{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{guardrail_provider_name}}",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, guardrail_provider_name) (rate(guardrail_evaluation_duration_seconds_bucket{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\"}[$__rate_interval])))",
+          "legendFormat": "p95 {{guardrail_provider_name}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Risk categories reported by the vendor, most frequent first.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "id": 5030,
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": true
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "title": "Top Risk Categories (24h)",
+      "type": "bargauge",
+      "targets": [
+        {
+          "expr": "topk(10, sum by (guardrail_provider_name, guardrail_risk_category) (increase(guardrail_findings_total{namespace=~\"$namespace\", guardrail_provider_name=~\"$guardrail_provider\"}[24h])))",
+          "legendFormat": "{{guardrail_provider_name}} / {{guardrail_risk_category}}",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": ["lastNotNull"]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": true,
+                "field": "Last *"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
       "id": 5018,
       "panels": [],
       "title": "Budget Enforcement (cross-reference)",
@@ -728,7 +1170,7 @@
         "h": 3,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 65
       },
       "id": 5019,
       "options": {
@@ -744,7 +1186,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 68
       },
       "id": 5020,
       "panels": [],
@@ -756,7 +1198,7 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 69
       },
       "id": 5021,
       "options": {
@@ -787,6 +1229,24 @@
         "multi": true,
         "name": "namespace",
         "query": "label_values(agentgateway_requests_total, namespace)",
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(guardrail_evaluations_total, guardrail_provider_name)",
+        "includeAll": true,
+        "multi": true,
+        "name": "guardrail_provider",
+        "query": "label_values(guardrail_evaluations_total, guardrail_provider_name)",
         "refresh": 2,
         "type": "query"
       },
