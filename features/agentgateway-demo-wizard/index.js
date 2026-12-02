@@ -1,9 +1,22 @@
 import { Feature, FeatureManager } from '../../src/lib/feature.js';
 import {
   CertificateHelper,
+  KubernetesHelper,
   waitForPublicUrl,
   nlbSourceRangeAnnotations,
 } from '../../src/lib/common.js';
+
+// Kinds the wizard app itself (not this repo) can create at runtime when a presenter clicks
+// "Apply" on a demo step, via the RBAC agentgateway-demo-wizard/config/role.yaml grants its
+// ServiceAccount. Always labeled app.kubernetes.io/managed-by=agentgateway-demo-wizard -
+// distinct from this repo's own `agentgateway-demo` label - so a label sweep is the only way
+// to catch whatever a presenter applied but didn't revert before cleanup.
+const WIZARD_APPLIED_KINDS = [
+  'HTTPRoute',
+  'EnterpriseAgentgatewayBackend',
+  'EnterpriseAgentgatewayPolicy',
+  'Secret',
+];
 
 const DEFAULT_IMAGE =
   'australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/agentgateway-demo-wizard:v0.1.0';
@@ -202,6 +215,10 @@ export class AgentgatewayDemoWizardFeature extends Feature {
       },
     });
 
+    if (!this.dryRun) {
+      await this.registerWithTelemetry('agentgateway-demo-wizard-https', this.namespace);
+    }
+
     await this.applyYamlFile('https-route.yaml', {
       spec: {
         hostnames: [this.hostname],
@@ -256,7 +273,31 @@ export class AgentgatewayDemoWizardFeature extends Feature {
     await this.deleteResource('Role', 'agentgateway-demo-wizard', this.namespace);
     await this.deleteResource('ServiceAccount', 'agentgateway-demo-wizard', this.namespace);
 
+    await this.cleanupWizardAppliedResources();
+
     this.log('agentgateway-demo-wizard cleaned up', 'success');
+  }
+
+  // Not this.deleteByLabel(): that helper folds in this.deploymentId as an extra selector
+  // term, but these resources were created by the wizard app directly, never through
+  // Feature.applyResource(), so they never carry an agentgateway.dev/deployment label.
+  async cleanupWizardAppliedResources() {
+    if (this.dryRun) return;
+    for (const kind of WIZARD_APPLIED_KINDS) {
+      try {
+        await KubernetesHelper.kubectl([
+          'delete',
+          kind,
+          '-l',
+          'app.kubernetes.io/managed-by=agentgateway-demo-wizard',
+          '-n',
+          this.namespace,
+          '--ignore-not-found=true',
+        ]);
+      } catch {
+        // Silently ignore deletion errors during cleanup, matching deleteResource/deleteByLabel
+      }
+    }
   }
 }
 

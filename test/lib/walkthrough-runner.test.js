@@ -169,12 +169,14 @@ describe('cleanWalkthrough merged-policy sweep', () => {
               {
                 metadata: {
                   name: 'merged-feature-a-feature-b-routing-basic',
+                  namespace: 'agentgateway-system',
                   annotations: { 'agentgateway.dev/contributor-deployments': 'walkthrough.demo' },
                 },
               },
               {
                 metadata: {
                   name: 'policy-feature-c-routing-basic',
+                  namespace: 'agentgateway-system',
                   annotations: { 'agentgateway.dev/contributor-deployments': 'walkthrough.demo' },
                 },
               },
@@ -212,6 +214,7 @@ describe('cleanWalkthrough merged-policy sweep', () => {
               {
                 metadata: {
                   name: 'merged-feature-a-feature-b-routing-basic',
+                  namespace: 'agentgateway-system',
                   annotations: {
                     'agentgateway.dev/contributor-deployments': 'walkthrough.demo_someone-else',
                   },

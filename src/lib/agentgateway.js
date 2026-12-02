@@ -1354,7 +1354,7 @@ export class AgentGatewayManager {
       ['gateway', 'agw-enterprise-ui-https'],
       ['certificate', 'agw-ui-tls'],
       ['secret', 'agw-ui-tls'],
-      ['enterpriseagentgatewaypolicy', 'tracing-agw-ui'],
+      ['enterpriseagentgatewaypolicy', 'gateway-tracing-to-agw-ui'],
       ['enterpriseagentgatewaypolicy', 'agw-ui-no-trace'],
     ];
     for (const [kind, name] of kinds) {

@@ -112,6 +112,78 @@ export class Feature {
     }
   }
 
+  // Three independent subsystems each build a Gateway-targeting EnterpriseAgentgatewayPolicy
+  // once, at `agw base install` time, against whatever Gateway was "current" then (the shared
+  // default) - the telemetry addon's logging-policy/tracing-policy (-> fan-out-collector ->
+  // Loki/Tempo/Grafana) and AgentGatewayManager's own gateway-tracing-to-agw-ui (-> the AGW
+  // UI's dedicated telemetry-collector, which its own "Tracing" page reads from - a
+  // completely separate pipeline from Tempo/Grafana; named for the traces' direction, not
+  // the Gateway they're applied to - it never targets the UI's own agw-enterprise-ui-https
+  // Gateway, which instead gets agw-ui-no-trace with sampling disabled). Any feature that
+  // creates its own dedicated Gateway (gateway, agentgateway-demo-wizard, quota-budget, ...)
+  // must call this after creating it, or that Gateway's traffic is otherwise never covered
+  // by any of them. Best-effort: a targetRef here has no namespace field of its own (this
+  // CRD's targetRefs only resolve within the policy's own namespace), so a Gateway outside it
+  // genuinely can't be covered this way; no-op for whichever of these policies isn't
+  // installed. Never fails deploy().
+  async registerWithTelemetry(gatewayName, gatewayNamespace) {
+    const TELEMETRY_POLICY_NAMESPACE = 'agentgateway-system';
+    if (gatewayNamespace !== TELEMETRY_POLICY_NAMESPACE) {
+      this.log(
+        `Gateway '${gatewayName}' is in namespace '${gatewayNamespace}', not '${TELEMETRY_POLICY_NAMESPACE}' - ` +
+          "can't be added to telemetry's/AGW UI's tracing policies (their targetRefs only resolve same-namespace)",
+        'debug'
+      );
+      return;
+    }
+
+    for (const policyName of ['logging-policy', 'tracing-policy', 'gateway-tracing-to-agw-ui']) {
+      try {
+        const result = await KubernetesHelper.kubectl(
+          [
+            'get',
+            'enterpriseagentgatewaypolicy',
+            policyName,
+            '-n',
+            TELEMETRY_POLICY_NAMESPACE,
+            '-o',
+            'json',
+          ],
+          { ignoreError: true }
+        );
+        if (result.exitCode !== 0) continue; // telemetry addon not installed - nothing to register with
+
+        const policy = JSON.parse(result.stdout);
+        const targetRefs = policy.spec?.targetRefs || [];
+        const alreadyTargeted = targetRefs.some(
+          ref => ref.kind === 'Gateway' && ref.name === gatewayName
+        );
+        if (alreadyTargeted) continue;
+
+        const updatedRefs = [
+          ...targetRefs,
+          { group: 'gateway.networking.k8s.io', kind: 'Gateway', name: gatewayName },
+        ];
+        await KubernetesHelper.kubectl([
+          'patch',
+          'enterpriseagentgatewaypolicy',
+          policyName,
+          '-n',
+          TELEMETRY_POLICY_NAMESPACE,
+          '--type=merge',
+          '-p',
+          JSON.stringify({ spec: { targetRefs: updatedRefs } }),
+        ]);
+        this.log(`Registered Gateway '${gatewayName}' with telemetry's '${policyName}'`, 'info');
+      } catch (error) {
+        this.log(
+          `Could not register Gateway '${gatewayName}' with telemetry's '${policyName}': ${error.message}`,
+          'warn'
+        );
+      }
+    }
+  }
+
   /**
    * Deploy the feature
    * Must be implemented by subclasses
@@ -550,12 +622,13 @@ export class PolicyRegistry {
    * belonging entirely to a different deployment. A per-feature cleanup() can only delete a
    * policy by that feature's own expected name, never the renamed `<feature>-<target>`/
    * `merged-<a>-<b>-<target>` object commit() actually applies, so this sweep is the only way
-   * those resources get cleaned up at all. Shared by UseCaseManager and the walkthrough
-   * runner. Best-effort: never throws, only warns.
+   * those resources get cleaned up at all. Scans every namespace, not just the deployment's
+   * default, since a merged policy's targetRef (e.g. a Keycloak Service) can live in any
+   * namespace. Shared by UseCaseManager and the walkthrough runner. Best-effort: never
+   * throws, only warns.
    * @param {string} deploymentId - the usecase/walkthrough name doing the cleanup
-   * @param {string} namespace
    */
-  static async cleanupMergedPolicies(deploymentId, namespace) {
+  static async cleanupMergedPolicies(deploymentId) {
     // Features stamp this.deploymentId (already sanitized by the Feature constructor) onto
     // what they create - comparing a raw, unsanitized caller id against that would never
     // match for any name sanitization actually changed (invalid characters, '_', >63 bytes).
@@ -565,8 +638,7 @@ export class PolicyRegistry {
         [
           'get',
           'enterpriseagentgatewaypolicy',
-          '-n',
-          namespace,
+          '-A',
           '-l',
           'agentgateway.dev/merged-policy=true',
           '-o',
@@ -594,7 +666,8 @@ export class PolicyRegistry {
 
       for (const item of items) {
         const policyName = item.metadata?.name;
-        if (!policyName) continue;
+        const policyNamespace = item.metadata?.namespace;
+        if (!policyName || !policyNamespace) continue;
 
         const deploymentsAnnotation =
           item.metadata?.annotations?.['agentgateway.dev/contributor-deployments'];
@@ -618,7 +691,7 @@ export class PolicyRegistry {
               'enterpriseagentgatewaypolicy',
               policyName,
               '-n',
-              namespace,
+              policyNamespace,
               `agentgateway.dev/contributor-deployments=${others.join('_')}`,
               '--overwrite',
             ],
@@ -638,7 +711,7 @@ export class PolicyRegistry {
             'enterpriseagentgatewaypolicy',
             policyName,
             '-n',
-            namespace,
+            policyNamespace,
             '--ignore-not-found=true',
           ],
           { ignoreError: true }

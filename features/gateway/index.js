@@ -1,6 +1,11 @@
 import { Feature, FeatureManager } from '../../src/lib/feature.js';
 import { EDITION_GATEWAY_NAME, EDITION_BASE_NAME } from '../../src/lib/editions.js';
-import { KubernetesHelper, waitForPublicUrl, CertificateHelper } from '../../src/lib/common.js';
+import {
+  KubernetesHelper,
+  waitForPublicUrl,
+  CertificateHelper,
+  nlbSourceRangeAnnotations,
+} from '../../src/lib/common.js';
 
 const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
 
@@ -46,6 +51,12 @@ const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
  *                             // false - most dedicated Gateways use a self-signed/
  *                             // cluster-internal hostname that was never meant to be
  *                             // externally resolvable)
+ *   internetFacing: boolean,  // Provision the auto-provisioned NLB as internet-facing via
+ *                             // spec.infrastructure.annotations (default: false - AWS Load
+ *                             // Balancer Controller's own default is an internal, VPC-only
+ *                             // NLB, unreachable from outside the cluster)
+ *   sourceRanges: string[],   // CIDR allowlist for the internet-facing NLB, only applied
+ *                             // when internetFacing is true (default: none - open to 0.0.0.0/0)
  * }
  */
 export class GatewayFeature extends Feature {
@@ -65,6 +76,8 @@ export class GatewayFeature extends Feature {
       listeners,
       tls,
       registerDns,
+      internetFacing = false,
+      sourceRanges,
     } = this.config;
 
     const overrides = {
@@ -82,6 +95,9 @@ export class GatewayFeature extends Feature {
     const specOverrides = { gatewayClassName: gatewayClassName ?? EDITION_BASE_NAME[this.edition] };
     if (listeners !== undefined && listeners.length > 0) specOverrides.listeners = listeners;
     if (tls !== undefined) specOverrides.tls = tls;
+    if (internetFacing) {
+      specOverrides.infrastructure = { annotations: nlbSourceRangeAnnotations(sourceRanges) };
+    }
     overrides.spec = specOverrides;
 
     await this.applyYamlFile('gateway.yaml', overrides);
@@ -116,74 +132,6 @@ export class GatewayFeature extends Feature {
           hostname,
           port,
           protocol
-        );
-      }
-    }
-  }
-
-  // Three independent subsystems each build a Gateway-targeting EnterpriseAgentgatewayPolicy
-  // once, at `agw base install` time, against whatever Gateway was "current" then (the shared
-  // default) - the telemetry addon's logging-policy/tracing-policy (-> fan-out-collector ->
-  // Loki/Tempo/Grafana) and AgentGatewayManager's own tracing-agw-ui (-> the AGW UI's
-  // dedicated telemetry-collector, which its own "Tracing" page reads from - a completely
-  // separate pipeline from Tempo/Grafana). A dedicated Gateway this feature creates afterward
-  // is otherwise never covered by any of them. Best-effort: a targetRef here has no namespace
-  // field of its own (this CRD's targetRefs only resolve within the policy's own namespace),
-  // so a Gateway outside it genuinely can't be covered this way; no-op for whichever of these
-  // policies isn't installed. Never fails the Gateway deploy.
-  async registerWithTelemetry(gatewayName, gatewayNamespace) {
-    const TELEMETRY_POLICY_NAMESPACE = 'agentgateway-system';
-    if (gatewayNamespace !== TELEMETRY_POLICY_NAMESPACE) {
-      this.log(
-        `Gateway '${gatewayName}' is in namespace '${gatewayNamespace}', not '${TELEMETRY_POLICY_NAMESPACE}' - ` +
-          "can't be added to telemetry's/AGW UI's tracing policies (their targetRefs only resolve same-namespace)",
-        'debug'
-      );
-      return;
-    }
-
-    for (const policyName of ['logging-policy', 'tracing-policy', 'tracing-agw-ui']) {
-      try {
-        const result = await KubernetesHelper.kubectl(
-          [
-            'get',
-            'enterpriseagentgatewaypolicy',
-            policyName,
-            '-n',
-            TELEMETRY_POLICY_NAMESPACE,
-            '-o',
-            'json',
-          ],
-          { ignoreError: true }
-        );
-        if (result.exitCode !== 0) continue; // telemetry addon not installed - nothing to register with
-
-        const policy = JSON.parse(result.stdout);
-        const targetRefs = policy.spec?.targetRefs || [];
-        const alreadyTargeted = targetRefs.some(
-          ref => ref.kind === 'Gateway' && ref.name === gatewayName
-        );
-        if (alreadyTargeted) continue;
-
-        const updatedRefs = [
-          ...targetRefs,
-          { group: 'gateway.networking.k8s.io', kind: 'Gateway', name: gatewayName },
-        ];
-        await KubernetesHelper.kubectl([
-          'patch',
-          'enterpriseagentgatewaypolicy',
-          policyName,
-          '-n',
-          TELEMETRY_POLICY_NAMESPACE,
-          '--type=merge',
-          '-p',
-          JSON.stringify({ spec: { targetRefs: updatedRefs } }),
-        ]);
-        this.log(`Registered Gateway '${gatewayName}' with telemetry's '${policyName}'`, 'info');
-      } catch (error) {
-        this.log(
-          `Could not register Gateway '${gatewayName}' with telemetry's '${policyName}': ${error.message}`,
-          'warn'
         );
       }
     }

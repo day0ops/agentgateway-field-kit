@@ -1006,10 +1006,7 @@ export class UseCaseManager {
       }
 
       // Clean up any merged policies created by this use case (not shared with another one)
-      await PolicyRegistry.cleanupMergedPolicies(
-        deploymentId,
-        FeatureManager.getDefaultNamespace()
-      );
+      await PolicyRegistry.cleanupMergedPolicies(deploymentId);
 
       const currentUseCase = await this.getCurrentUseCase();
       if (currentUseCase === filePath) {

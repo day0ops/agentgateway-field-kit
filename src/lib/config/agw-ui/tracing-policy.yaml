@@ -1,7 +1,7 @@
 apiVersion: enterpriseagentgateway.solo.io/v1alpha1
 kind: EnterpriseAgentgatewayPolicy
 metadata:
-  name: tracing-agw-ui
+  name: gateway-tracing-to-agw-ui
   namespace: agentgateway-system
   labels:
     app.kubernetes.io/managed-by: agentgateway-demo

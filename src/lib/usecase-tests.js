@@ -1088,6 +1088,13 @@ export class UseCaseTestRunner {
           break;
         }
 
+        case 'note': {
+          spinner.clear();
+          Logger.info(step.text ? step.text.trim() : '(no text provided)');
+          spinner.render();
+          break;
+        }
+
         default:
           spinner.clear();
           Logger.warn(`Unknown test action: ${action}`);

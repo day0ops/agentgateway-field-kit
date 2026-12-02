@@ -183,7 +183,14 @@ const ERROR_HINTS = [
 ];
 
 /** Patterns for secret-bearing CLI args that must never reach logs/error output in cleartext. */
-const SECRET_PATTERNS = [/(licensing\.licenseKey=)[^'"\s]+/gi];
+const SECRET_PATTERNS = [
+  /(licensing\.licenseKey=)[^'"\s]+/gi,
+  /(--from-literal=[^=\s]+=)\S+/gi,
+  /(password=)[^'"\s]+/gi,
+  /(client_secret=)[^'"\s]+/gi,
+  /(Authorization:\s*Bearer\s+)\S+/gi,
+  /("client_secret"\s*:\s*")[^"]+/gi,
+];
 
 function redactSecrets(text) {
   if (!text) return text;

@@ -103,5 +103,5 @@ export async function cleanWalkthrough(name, { force = false } = {}) {
       Logger.warn(`Failed to clean up feature '${featureRef.name}': ${error.message}`);
     }
   }
-  await PolicyRegistry.cleanupMergedPolicies(engine.name, FeatureManager.getDefaultNamespace());
+  await PolicyRegistry.cleanupMergedPolicies(engine.name);
 }

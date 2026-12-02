@@ -463,12 +463,13 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       {
         metadata: {
           name: 'merged-a-b-my-route',
+          namespace: 'agentgateway-system',
           annotations: { 'agentgateway.dev/contributor-deployments': 'my-usecase' },
         },
       },
     ];
 
-    await PolicyRegistry.cleanupMergedPolicies('my_usecase', 'agentgateway-system');
+    await PolicyRegistry.cleanupMergedPolicies('my_usecase');
 
     expect(callsOf('delete')).toHaveLength(1);
   });
@@ -478,16 +479,49 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       {
         metadata: {
           name: 'merged-a-b-my-route',
+          namespace: 'agentgateway-system',
           annotations: { 'agentgateway.dev/contributor-deployments': 'my-walkthrough' },
         },
       },
     ];
 
-    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough', 'agentgateway-system');
+    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough');
 
     const deleteCalls = callsOf('delete');
     expect(deleteCalls).toHaveLength(1);
     expect(deleteCalls[0]).toContain('merged-a-b-my-route');
+  });
+
+  test('lists across every namespace, not just the deployment default, since a merged policy can target a Service in any namespace (e.g. keycloak)', async () => {
+    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough');
+
+    const getCalls = callsOf('get');
+    expect(getCalls).toHaveLength(1);
+    expect(getCalls[0]).toContain('-A');
+    expect(getCalls[0]).not.toContain('-n');
+  });
+
+  test('deletes a merged policy living in a namespace other than the agentgateway default, using its own namespace', async () => {
+    // Regression guard: obo-token-exchange's backend-TLS policy for Keycloak is coalesced
+    // into e.g. `obo-token-exchange-keycloak` in the `keycloak` namespace (wherever the
+    // target Service lives), not the usecase's default `agentgateway-system` namespace.
+    // Scoping this sweep to a single caller-supplied namespace made it permanently invisible.
+    items = [
+      {
+        metadata: {
+          name: 'obo-token-exchange-keycloak',
+          namespace: 'keycloak',
+          annotations: { 'agentgateway.dev/contributor-deployments': 'my-walkthrough' },
+        },
+      },
+    ];
+
+    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough');
+
+    const deleteCalls = callsOf('delete');
+    expect(deleteCalls).toHaveLength(1);
+    expect(deleteCalls[0]).toContain('obo-token-exchange-keycloak');
+    expect(deleteCalls[0]).toContain('keycloak');
   });
 
   test('skips deletion, warns, and trims itself out of the contributor-deployments annotation when the merged policy is still shared with another deployment', async () => {
@@ -495,6 +529,7 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       {
         metadata: {
           name: 'merged-a-b-my-route',
+          namespace: 'agentgateway-system',
           annotations: {
             'agentgateway.dev/contributor-deployments': 'my-walkthrough_someone-elses-usecase',
           },
@@ -502,7 +537,7 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       },
     ];
 
-    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough', 'agentgateway-system');
+    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough');
 
     expect(callsOf('delete')).toHaveLength(0);
     expect(warnings.some(w => w.includes('someone-elses-usecase'))).toBe(true);
@@ -522,12 +557,13 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       {
         metadata: {
           name: 'merged-x-y-someone-elses-route',
+          namespace: 'agentgateway-system',
           annotations: { 'agentgateway.dev/contributor-deployments': 'someone-elses-usecase' },
         },
       },
     ];
 
-    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough', 'agentgateway-system');
+    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough');
 
     expect(callsOf('delete')).toHaveLength(0);
     expect(callsOf('annotate')).toHaveLength(0);
@@ -535,9 +571,9 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
   });
 
   test('skips (no warning) an un-annotated merged policy predating this fix, rather than assuming it is safe to delete, but surfaces an info note so the gap is not silent', async () => {
-    items = [{ metadata: { name: 'merged-a-b-my-route' } }];
+    items = [{ metadata: { name: 'merged-a-b-my-route', namespace: 'agentgateway-system' } }];
 
-    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough', 'agentgateway-system');
+    await PolicyRegistry.cleanupMergedPolicies('my-walkthrough');
 
     expect(callsOf('delete')).toHaveLength(0);
     expect(warnings).toHaveLength(0);
@@ -549,20 +585,19 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       {
         metadata: {
           name: 'merged-a-b-my-route',
+          namespace: 'agentgateway-system',
           annotations: { 'agentgateway.dev/contributor-deployments': 'some-deployment' },
         },
       },
     ];
 
-    await PolicyRegistry.cleanupMergedPolicies(undefined, 'agentgateway-system');
+    await PolicyRegistry.cleanupMergedPolicies(undefined);
 
     expect(callsOf('delete')).toHaveLength(0);
   });
 
   test('is a no-op when there are no merged policies', async () => {
-    await expect(
-      PolicyRegistry.cleanupMergedPolicies('my-walkthrough', 'agentgateway-system')
-    ).resolves.toBeUndefined();
+    await expect(PolicyRegistry.cleanupMergedPolicies('my-walkthrough')).resolves.toBeUndefined();
     expect(callsOf('delete')).toHaveLength(0);
   });
 
@@ -571,9 +606,7 @@ describe('PolicyRegistry.cleanupMergedPolicies', () => {
       throw new Error('cluster unreachable');
     };
 
-    await expect(
-      PolicyRegistry.cleanupMergedPolicies('my-walkthrough', 'agentgateway-system')
-    ).resolves.toBeUndefined();
+    await expect(PolicyRegistry.cleanupMergedPolicies('my-walkthrough')).resolves.toBeUndefined();
     expect(warnings.some(w => w.includes('cluster unreachable'))).toBe(true);
   });
 });

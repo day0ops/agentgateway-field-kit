@@ -2,6 +2,8 @@ import { test, expect, describe, beforeEach } from 'bun:test';
 import yaml from 'js-yaml';
 import '../../features/index.js';
 import { FeatureManager } from '../../src/lib/feature.js';
+import { KubernetesHelper } from '../../src/lib/common.js';
+import { AgentgatewayDemoWizardFeature } from '../../features/agentgateway-demo-wizard/index.js';
 
 function findDoc(docs, kind, name) {
   return docs.map(d => yaml.load(d)).find(d => d.kind === kind && d.metadata.name === name);
@@ -250,4 +252,45 @@ describe('AgentgatewayDemoWizardFeature', () => {
         expect(findDoc(docs, 'HTTPRoute', 'agentgateway-demo-wizard-secure')).toBeFalsy();
       }
     ));
+
+  describe('cleanup', () => {
+    test('sweeps every resource kind the wizard app itself applies at runtime, by its own managed-by label', async () => {
+      // Regression guard: a presenter clicking "Apply" on a demo step inside the wizard's
+      // own UI creates HTTPRoute/EnterpriseAgentgatewayBackend/Secret/EnterpriseAgentgatewayPolicy
+      // resources directly (via the RBAC this repo grants its ServiceAccount), labeled
+      // app.kubernetes.io/managed-by=agentgateway-demo-wizard - distinct from this repo's own
+      // `agentgateway-demo` label. None of those are known by name to this Feature, so only a
+      // label-based sweep can catch whatever a presenter applied but didn't revert.
+      const calls = [];
+      const originalKubectl = KubernetesHelper.kubectl;
+      KubernetesHelper.kubectl = async args => {
+        calls.push(args);
+        return { exitCode: 0, stdout: '', stderr: '' };
+      };
+      try {
+        const feature = new AgentgatewayDemoWizardFeature('agentgateway-demo-wizard', {
+          namespace: 'agentgateway-system',
+        });
+        await feature.cleanup();
+      } finally {
+        KubernetesHelper.kubectl = originalKubectl;
+      }
+
+      const labelDeletes = calls.filter(
+        args =>
+          args[0] === 'delete' &&
+          args.includes('-l') &&
+          args[args.indexOf('-l') + 1] === 'app.kubernetes.io/managed-by=agentgateway-demo-wizard'
+      );
+      const kindsSwept = labelDeletes.map(args => args[1]);
+      expect(kindsSwept.sort()).toEqual(
+        [
+          'EnterpriseAgentgatewayBackend',
+          'EnterpriseAgentgatewayPolicy',
+          'HTTPRoute',
+          'Secret',
+        ].sort()
+      );
+    });
+  });
 });

@@ -68,6 +68,7 @@ describe('UseCaseManager.cleanup merged-policy sweep deploymentId', () => {
               {
                 metadata: {
                   name: 'merged-some-feature-some-route',
+                  namespace: 'agentgateway-system',
                   annotations: {
                     'agentgateway.dev/contributor-deployments': 'usecase.cleanup-scoping-test',
                   },

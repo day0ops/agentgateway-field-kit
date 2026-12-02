@@ -13,8 +13,11 @@ spec:
     enabled: true
     nodeSelector:
       nodeclass: worker
-    applyGatewayTracingPolicy: false
     hostname: '{{env.domains.core.agentgatewayUi}}'
+    tracingBackend:
+      name: fan-out-collector
+      namespace: telemetry
+      port: 4317
     tls:
       enabled: true
 

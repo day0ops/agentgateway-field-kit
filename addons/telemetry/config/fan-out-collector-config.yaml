@@ -1,6 +1,6 @@
 # OpenTelemetry Collector configuration for fan-out to multiple backends
 # Receives traces from agentgateway and forwards to both:
-# - solo-enterprise-telemetry-collector (ClickHouse/AGW UI)
+# - enterprise-agentgateway-ui-telemetry-collector (ClickHouse/AGW UI)
 # - tempo-distributor (Grafana Tempo)
 
 receivers:
@@ -14,7 +14,7 @@ receivers:
 exporters:
   # Forward to AGW UI's telemetry collector (ClickHouse)
   otlp/agw-ui:
-    endpoint: solo-enterprise-telemetry-collector.agentgateway-system:4317
+    endpoint: enterprise-agentgateway-ui-telemetry-collector.agentgateway-system:4317
     tls:
       insecure: true
 
