@@ -499,7 +499,7 @@
       "type": "stat",
       "targets": [
         {
-          "expr": "sum(increase(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=\"reject\"}[24h]))",
+          "expr": "sum(increase(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=~\"(?i)reject\"}[24h])) or vector(0)",
           "refId": "A"
         }
       ]
@@ -556,7 +556,7 @@
       "type": "stat",
       "targets": [
         {
-          "expr": "sum(increase(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=\"mask\"}[24h]))",
+          "expr": "sum(increase(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=~\"(?i)mask\"}[24h])) or vector(0)",
           "refId": "A"
         }
       ]
@@ -609,7 +609,7 @@
       "type": "stat",
       "targets": [
         {
-          "expr": "sum(increase(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=\"audit\"}[24h]))",
+          "expr": "sum(increase(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=~\"(?i)audit\"}[24h])) or vector(0)",
           "refId": "A"
         }
       ]
@@ -619,7 +619,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Metric name/labels unverified live - confirm against a running cluster before presenting.",
+      "description": "Guardrail decisions the gateway enforced (built-in and webhook guards), by action and phase. The gateway emits capitalized action labels (Reject, Mask), hence the case-insensitive match.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -662,8 +662,8 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum by (action) (rate(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=~\"reject|mask|audit\"}[$__rate_interval]))",
-          "legendFormat": "{{action}}",
+          "expr": "sum by (action, phase) (rate(agentgateway_guardrail_checks_total{namespace=~\"$namespace\", action=~\"(?i)reject|mask|audit\"}[$__rate_interval]))",
+          "legendFormat": "{{action}} ({{phase}})",
           "refId": "A"
         }
       ]
