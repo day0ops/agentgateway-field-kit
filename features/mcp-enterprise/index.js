@@ -279,7 +279,9 @@ export class McpEnterpriseFeature extends Feature {
       },
       type: 'Opaque',
       stringData: {
-        [this.authSecretKey]: this.dryRun ? '<set auth.value>' : this.authValue,
+        [this.authSecretKey]: this.dryRun
+          ? `<set ${this.auth.value ? 'auth.value' : this.auth.valueEnvVar}>`
+          : this.authValue,
       },
     };
     await this.applyResource(secret);

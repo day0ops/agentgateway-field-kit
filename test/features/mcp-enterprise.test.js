@@ -79,7 +79,8 @@ describe('McpEnterpriseFeature auth option', () => {
         },
         { dryRun: true }
       );
-      expect(findDoc(docs, 'Secret', 'mcp-ent-backend-auth-secret')).toBeTruthy();
+      const secret = findDoc(docs, 'Secret', 'mcp-ent-backend-auth-secret');
+      expect(secret.stringData.token).toBe('<set TEST_MCP_ENTERPRISE_AUTH_TOKEN>');
     } finally {
       delete process.env.TEST_MCP_ENTERPRISE_AUTH_TOKEN;
     }
