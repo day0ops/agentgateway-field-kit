@@ -1,4 +1,5 @@
 import { join } from 'path';
+import { PROJECT_ROOT } from '../paths.js';
 
 const PROVIDER_ENV_VARS = {
   openai: [{ name: 'OPENAI_API_KEY', required: true, description: 'OpenAI API key' }],
@@ -63,7 +64,7 @@ export const ProviderAdapter = {
    * @param {string} [projectRoot]
    * @returns {Promise<string>}
    */
-  async generate(providerNames, labNum, projectRoot = process.cwd()) {
+  async generate(providerNames, labNum, projectRoot = PROJECT_ROOT) {
     const lines = [];
     lines.push(`## Lab ${labNum}: Providers`);
     lines.push('');

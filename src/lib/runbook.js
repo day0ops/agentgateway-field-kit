@@ -13,6 +13,7 @@ import { ProfileManager } from './profiles.js';
 import { EnvironmentManager } from './environment.js';
 import { ProfileSchema } from './profile-schema.js';
 import { mergeAddonConfig } from './addons.js';
+import { PROJECT_ROOT } from './paths.js';
 
 /**
  * Slugify heading text into a URL anchor.
@@ -67,7 +68,7 @@ export function scanHeadings(content) {
 export class RunbookBuilder {
   constructor(selection) {
     this.selection = selection;
-    this.projectRoot = selection.projectRoot ?? process.cwd();
+    this.projectRoot = selection.projectRoot ?? PROJECT_ROOT;
   }
 
   /**
@@ -394,7 +395,7 @@ export class RunbookBuilder {
     profileData = null,
     addons = [],
     addonConfigs = {},
-    projectRoot = process.cwd()
+    projectRoot = PROJECT_ROOT
   ) {
     const { agwRelease, agwCrdsRelease, gatewayApiChannel } = InstallAdapter.versions(profileData);
     const installFile =
@@ -476,7 +477,7 @@ export class RunbookPicker {
    * Choices are grouped by separators: Addons, Providers, Use Cases.
    * @returns {Promise<Array>}
    */
-  static async buildChoices(projectRoot = process.cwd()) {
+  static async buildChoices(projectRoot = PROJECT_ROOT) {
     const choices = [];
 
     // Addons
@@ -526,7 +527,7 @@ export class RunbookPicker {
    * @returns {Promise<import('./runbook.js').RunbookSelection>}
    */
   static async prompt() {
-    const projectRoot = process.cwd();
+    const projectRoot = PROJECT_ROOT;
     const title = await Prompts.input('Runbook title:', 'Agentgateway Runbook');
 
     // Profile selection

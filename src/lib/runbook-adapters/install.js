@@ -1,6 +1,7 @@
 // src/lib/runbook-adapters/install.js
 import { readFile } from 'fs/promises';
 import { join } from 'path';
+import { PROJECT_ROOT } from '../paths.js';
 import yaml from 'js-yaml';
 import {
   EDITION_BASE_NAME,
@@ -91,7 +92,7 @@ export const InstallAdapter = {
     addons = [],
     labNum = 0,
     profileData = null,
-    projectRoot = process.cwd(),
+    projectRoot = PROJECT_ROOT,
     envExports = [],
   } = {}) {
     const {

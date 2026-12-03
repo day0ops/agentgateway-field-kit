@@ -2,6 +2,7 @@
 import { readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { PROJECT_ROOT } from '../paths.js';
 import { UseCaseManager } from '../usecase.js';
 import { EnvironmentManager } from '../environment.js';
 import { UseCaseTestRunner } from '../usecase-tests.js';
@@ -16,7 +17,7 @@ export const UseCaseAdapter = {
     name,
     labNum,
     deployedProviders = [],
-    projectRoot = process.cwd(),
+    projectRoot = PROJECT_ROOT,
     environment = null,
   }) {
     const ucMeta = await UseCaseManager.get(name, projectRoot);

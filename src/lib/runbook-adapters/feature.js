@@ -2,6 +2,7 @@
 import { readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { PROJECT_ROOT } from '../paths.js';
 
 export const FeatureAdapter = {
   /**
@@ -10,7 +11,7 @@ export const FeatureAdapter = {
    * @param {{ name: string, labNum: number, projectRoot?: string }} opts
    * @returns {Promise<string>}
    */
-  async generate({ name, labNum, projectRoot = process.cwd() }) {
+  async generate({ name, labNum, projectRoot = PROJECT_ROOT }) {
     const featureDir = join(projectRoot, 'features', name);
     if (!existsSync(featureDir)) {
       throw new Error(`Feature '${name}' not found at ${featureDir}`);

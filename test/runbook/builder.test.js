@@ -1,4 +1,5 @@
 import { test, expect, describe } from 'bun:test';
+import { tmpdir } from 'os';
 import { RunbookBuilder, RunbookPicker } from '../../src/lib/runbook.js';
 
 describe('RunbookBuilder', () => {
@@ -150,6 +151,36 @@ describe('RunbookPicker', () => {
     const choices = await RunbookPicker.buildChoices(process.cwd());
     const values = choices.filter(c => c.value).map(c => c.value);
     expect(values.some(v => v.type === 'addon')).toBe(true);
+  });
+
+  test('buildChoices() lists addons and usecases when run outside the repo', async () => {
+    const originalCwd = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      const values = (await RunbookPicker.buildChoices()).filter(c => c.value).map(c => c.value);
+      expect(values.some(v => v.type === 'addon')).toBe(true);
+      expect(values.some(v => v.type === 'usecase')).toBe(true);
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+});
+
+describe('RunbookBuilder outside the repo', () => {
+  test('build() renders usecase labs when run outside the repo', async () => {
+    const originalCwd = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      const md = await new RunbookBuilder({
+        title: 'Outside',
+        addons: [],
+        providers: [],
+        labs: [{ type: 'usecase', name: 'apikey-auth' }],
+      }).build();
+      expect(md).toContain('Apikey Auth');
+    } finally {
+      process.chdir(originalCwd);
+    }
   });
 });
 
