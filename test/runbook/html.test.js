@@ -132,6 +132,32 @@ describe('HtmlRenderer', () => {
     expect(html.indexOf('Teardown:')).toBeGreaterThan(expectIdx);
   });
 
+  test('render() keeps the section separator out of the last test case', () => {
+    const md = [
+      '# T',
+      '',
+      '## Lab 1: Something',
+      '',
+      '### Test It',
+      '',
+      '#### Last Test',
+      '',
+      '**Expect:** `status=error`',
+      '',
+      '> **Teardown:** `scale-deployment`: `replicas=1`',
+      '',
+      '---',
+      '',
+      '## Cleanup',
+      '',
+      'Tear it down.',
+    ].join('\n');
+    const html = new HtmlRenderer().render(md, { title: 'T', usecases: [] });
+    expect(html).not.toContain('<hr>');
+    expect(html).not.toContain('@@');
+    expect(html).toMatch(/Teardown:[^\n]*<\/p>\n<\/blockquote>\n<\/div>\n<\/div>/);
+  });
+
   test('render() with no Test It section emits no test-case markup', () => {
     const html = new HtmlRenderer().render(SAMPLE_MD, { title: 'T', usecases: [] });
     expect(html).not.toContain('<div class="test-case">');

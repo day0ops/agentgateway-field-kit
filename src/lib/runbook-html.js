@@ -344,7 +344,12 @@ function _splitIntoChunks(content) {
   const preamble = lines.slice(0, headingIdx[0] ?? lines.length).join('\n');
   const chunks = headingIdx.map((start, i) => {
     const end = i + 1 < headingIdx.length ? headingIdx[i + 1] : lines.length;
-    return lines.slice(start, end).join('\n');
+    // Drop the markdown's trailing `---` section separator: each chunk is its own card, and a
+    // leftover <hr> lands inside the last test case's Expect pane.
+    return lines
+      .slice(start, end)
+      .join('\n')
+      .replace(/\n+---\s*$/, '');
   });
 
   return { preamble, chunks };
@@ -455,7 +460,8 @@ function _markTestCases(body) {
   let state = null; // null | 'meta' | 'request' | 'expect'
   let inTestCase = false;
 
-  const emit = token => out.push(token, '');
+  // Blank lines on both sides keep a marker from being absorbed into a preceding blockquote.
+  const emit = token => out.push('', token, '');
 
   const closeState = () => {
     if (state === 'meta') emit('@@/TEST_META@@');
