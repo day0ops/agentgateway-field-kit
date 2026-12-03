@@ -7,6 +7,7 @@ import { UseCaseManager } from '../usecase.js';
 import { EnvironmentManager } from '../environment.js';
 import { UseCaseTestRunner } from '../usecase-tests.js';
 import { codifyProse, inlineCode } from './codify.js';
+import { manifestBlock } from './manifest.js';
 
 export const UseCaseAdapter = {
   /**
@@ -67,12 +68,7 @@ export const UseCaseAdapter = {
           featureRef.config || {},
           projectRoot
         );
-        for (const doc of yamlDocs) {
-          lines.push('```yaml');
-          lines.push(doc.trim());
-          lines.push('```');
-          lines.push('');
-        }
+        for (const doc of yamlDocs) lines.push(...manifestBlock(doc));
       }
     }
 

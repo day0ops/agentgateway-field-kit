@@ -4,6 +4,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { PROJECT_ROOT } from '../paths.js';
 import { codifyProse } from './codify.js';
+import { manifestBlock } from './manifest.js';
 
 export const FeatureAdapter = {
   /**
@@ -92,12 +93,7 @@ async function _renderFromDryRun(lines, name, featureDir, projectRoot) {
   }
 
   if (yamls && yamls.length > 0) {
-    for (const doc of yamls) {
-      lines.push('```yaml');
-      lines.push(doc.trim());
-      lines.push('```');
-      lines.push('');
-    }
+    for (const doc of yamls) lines.push(...manifestBlock(doc));
   } else {
     lines.push('```bash');
     lines.push(`# Deploy this feature via the agw CLI`);

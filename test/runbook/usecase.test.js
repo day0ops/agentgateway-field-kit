@@ -57,13 +57,13 @@ describe('UseCaseAdapter', () => {
     expect(section).toContain('### Step');
   });
 
-  test('generate(apikey-auth) contains yaml blocks from dryRun or sidecar', async () => {
+  test('generate(apikey-auth) contains apply heredocs from dryRun', async () => {
     const section = await UseCaseAdapter.generate({
       name: 'apikey-auth',
       labNum: 2,
       deployedProviders: ['openai'],
     });
-    expect(section).toContain('```yaml');
+    expect(section).toContain("kubectl apply -f - <<'EOF'");
   });
 
   test('generate() with empty-root projectRoot throws for valid use case (not found in empty dir)', async () => {

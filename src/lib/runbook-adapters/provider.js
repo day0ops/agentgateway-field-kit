@@ -1,5 +1,6 @@
 import { join } from 'path';
 import { PROJECT_ROOT } from '../paths.js';
+import { manifestBlock } from './manifest.js';
 
 const PROVIDER_CONFIGS = {
   openai: { providerName: 'openai', pathPrefix: '/openai', model: 'gpt-4o-mini' },
@@ -60,12 +61,7 @@ export const ProviderAdapter = {
       if (yamlDocs.length > 0) {
         lines.push('Apply the following manifests:');
         lines.push('');
-        for (const doc of yamlDocs) {
-          lines.push('```yaml');
-          lines.push(doc.trim());
-          lines.push('```');
-          lines.push('');
-        }
+        for (const doc of yamlDocs) lines.push(...manifestBlock(doc));
       } else {
         lines.push('```bash');
         lines.push(`# Provider ${providerName} configured via agw CLI`);

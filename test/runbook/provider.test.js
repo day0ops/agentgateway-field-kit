@@ -62,9 +62,11 @@ describe('ProviderAdapter', () => {
     expect(section).toContain('## Lab 1: Providers');
   });
 
-  test('generate([openai]) contains yaml code block', async () => {
+  test('generate([openai]) applies its manifests with the API key from the environment', async () => {
     const section = await ProviderAdapter.generate(['openai'], 1);
-    expect(section).toContain('```yaml');
+    expect(section).toContain('kubectl apply -f - <<EOF');
+    expect(section).toContain('Authorization: "${OPENAI_API_KEY}"');
+    expect(section).not.toContain('<set OPENAI_API_KEY>');
   });
 
   test('generate([openai]) contains providers-already-deployed note', async () => {
