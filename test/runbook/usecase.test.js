@@ -375,6 +375,54 @@ describe('UseCaseAdapter', () => {
     }
   });
 
+  test('envVarsFor(f5-guardrail) lists the F5 and provider credentials its features read', async () => {
+    const names = (await UseCaseAdapter.envVarsFor({ name: 'f5-guardrail' })).map(v => v.name);
+    expect(names).toEqual(
+      expect.arrayContaining(['OPENAI_API_KEY', 'F5_AISEC_URL', 'F5_AISEC_TOKEN', 'CAI_PROJECT'])
+    );
+  });
+
+  test('generate() notes test-only env vars in Test It, omitting ones the features already need', async () => {
+    const tmpRoot = mkdtempSync(join(tmpdir(), 'uc-test-env-'));
+    const usecaseDir = join(tmpRoot, 'config', 'usecases', 'enterprise', 'test-env');
+    await mkdir(usecaseDir, { recursive: true });
+    await mkdir(join(tmpRoot, 'features'), { recursive: true });
+    await writeFile(
+      join(tmpRoot, 'features', 'index.js'),
+      `export * from '${join(process.cwd(), 'features', 'index.js')}';`
+    );
+    await writeFile(
+      join(usecaseDir, 'test-env.yaml'),
+      [
+        'apiVersion: agentgateway.demo/v1',
+        'kind: UseCase',
+        'metadata:',
+        '  name: test-env',
+        'spec:',
+        '  features:',
+        '    - name: guardrail-webhook',
+        '  tests:',
+        '    - name: live',
+        '      steps:',
+        '        - action: send-request',
+        '          headers:',
+        '            X-Opik: ${OPIK_API_KEY}',
+        '            X-Key: ${TEST_ONLY_KEY}',
+      ].join('\n')
+    );
+    try {
+      const section = await UseCaseAdapter.generate({
+        name: 'test-env',
+        labNum: 1,
+        projectRoot: tmpRoot,
+      });
+      expect(section).toContain('the live tests also read `TEST_ONLY_KEY`.');
+      expect(section).not.toMatch(/live tests also read[^\n]*OPIK_API_KEY/);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
   test('generate(agent-workload-identity) still prefers the companion .md Running section over spec.tests', async () => {
     const section = await UseCaseAdapter.generate({
       name: 'agent-workload-identity',

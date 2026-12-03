@@ -20,23 +20,7 @@ export const UseCaseAdapter = {
     projectRoot = PROJECT_ROOT,
     environment = null,
   }) {
-    const ucMeta = await UseCaseManager.get(name, projectRoot);
-    let ucData = await UseCaseManager.parse(ucMeta.file);
-    // Resolve {{env...}} templates in feature configs so the embedded YAML matches
-    // what the deploy path produces, instead of literal placeholders.
-    try {
-      const env = await EnvironmentManager.load(environment || 'local');
-      ucData = EnvironmentManager.resolveAllTemplates(ucData, env);
-    } catch {
-      // continue without template resolution
-    }
-    const { metadata, spec } = ucData;
-
-    const steps = UseCaseManager.getSteps(spec);
-    // Mirror the real deploy path (usecase.js deploy()) so auto-injected
-    // targetRefs (policyFeatures) land in the rendered YAML, not stale placeholders.
-    const allFeatures = steps.flatMap(s => s.features);
-    UseCaseManager.preprocessFeatures({ ...spec, features: allFeatures });
+    const { file, metadata, spec, steps } = await _loadUsecase(name, projectRoot, environment);
     const lines = [];
 
     // Lab heading
@@ -93,17 +77,64 @@ export const UseCaseAdapter = {
 
     // Test It — from a companion .md "## Running" section, falling back to
     // rendering spec.tests directly for the usecases with no companion doc.
-    const testSection = (await _extractTestSection(ucMeta.file)) || _renderTestsSection(spec.tests);
+    const testSection = (await _extractTestSection(file)) || _renderTestsSection(spec.tests);
     if (testSection) {
       lines.push('### Test It');
       lines.push('');
+      const deployEnvVars = new Set((await _featureEnvVars(steps, projectRoot)).map(v => v.name));
+      const testOnlyEnvVars = UseCaseTestRunner.testEnvVars(spec.tests).filter(
+        envVar => !deployEnvVars.has(envVar)
+      );
+      if (testOnlyEnvVars.length > 0) {
+        lines.push(
+          `> **Optional:** the live tests also read ${testOnlyEnvVars.map(v => `\`${v}\``).join(', ')}. Only needed to run them, not to deploy.`
+        );
+        lines.push('');
+      }
       lines.push(testSection.trim());
       lines.push('');
     }
 
     return lines.join('\n');
   },
+
+  /**
+   * Env vars a use case's features read at deploy time, for the runbook's env var table.
+   * Test-only env vars are left out; generate() notes those in the lab's Test It section.
+   * @param {{ name: string, projectRoot?: string, environment?: string|null }} opts
+   * @returns {Promise<Array<{name: string, required: boolean, description: string}>>}
+   */
+  async envVarsFor({ name, projectRoot = PROJECT_ROOT, environment = null }) {
+    const { steps } = await _loadUsecase(name, projectRoot, environment);
+    return _featureEnvVars(steps, projectRoot);
+  },
 };
+
+/**
+ * Load a use case the way the real deploy path sees it: {{env...}} templates resolved
+ * and auto-injected targetRefs (policyFeatures) applied to its step features.
+ */
+async function _loadUsecase(name, projectRoot, environment) {
+  const ucMeta = await UseCaseManager.get(name, projectRoot);
+  let ucData = await UseCaseManager.parse(ucMeta.file);
+  try {
+    const env = await EnvironmentManager.load(environment || 'local');
+    ucData = EnvironmentManager.resolveAllTemplates(ucData, env);
+  } catch {
+    // continue without template resolution
+  }
+  const { metadata, spec } = ucData;
+  const steps = UseCaseManager.getSteps(spec);
+  UseCaseManager.preprocessFeatures({ ...spec, features: steps.flatMap(s => s.features) });
+  return { file: ucMeta.file, metadata, spec, steps };
+}
+
+async function _featureEnvVars(steps, projectRoot) {
+  const features = steps.flatMap(step => step.features || []);
+  if (features.length === 0) return [];
+  const { FeatureManager } = await import(join(projectRoot, 'features/index.js'));
+  return features.flatMap(f => FeatureManager.envVars(f.name, f.config || {}));
+}
 
 /**
  * Human-readable title for a use case: first line of the description (sans

@@ -143,15 +143,18 @@ export class RunbookBuilder {
     }
 
     const envVarMap = new Map(); // name → {name, required, description}
+    // A var stays required if any source requires it, regardless of collection order.
+    const addEnvVar = v => {
+      if (envVarMap.get(v.name)?.required === true) return;
+      envVarMap.set(v.name, v);
+    };
     const labSections = [];
     let labNum = 0;
 
     // ── Lab 0: Installation ─────────────────────────────────────────────────
-    InstallAdapter.envVars(profileData).forEach(v => envVarMap.set(v.name, v));
+    InstallAdapter.envVars(profileData).forEach(addEnvVar);
     for (const addonName of addons) {
-      (await AddonAdapter.envVarsFor(addonName, null, projectRoot)).forEach(v =>
-        envVarMap.set(v.name, v)
-      );
+      (await AddonAdapter.envVarsFor(addonName, null, projectRoot)).forEach(addEnvVar);
     }
 
     // Collect all env exports for the consolidated section
@@ -206,7 +209,7 @@ export class RunbookBuilder {
 
     // ── Lab 1: Providers ────────────────────────────────────────────────────
     if (providers.length > 0) {
-      ProviderAdapter.envVarsFor(providers).forEach(v => envVarMap.set(v.name, v));
+      ProviderAdapter.envVarsFor(providers).forEach(addEnvVar);
       labSections.push(await ProviderAdapter.generate(providers, labNum, projectRoot));
       labNum++;
     }
@@ -214,6 +217,9 @@ export class RunbookBuilder {
     // ── Labs N: use cases + standalone features ─────────────────────────────
     for (const lab of labs) {
       if (lab.type === 'usecase') {
+        (await UseCaseAdapter.envVarsFor({ name: lab.name, projectRoot, environment })).forEach(
+          addEnvVar
+        );
         labSections.push(
           await UseCaseAdapter.generate({
             name: lab.name,
@@ -224,6 +230,7 @@ export class RunbookBuilder {
           })
         );
       } else if (lab.type === 'feature') {
+        (await FeatureAdapter.envVarsFor({ name: lab.name, projectRoot })).forEach(addEnvVar);
         labSections.push(await FeatureAdapter.generate({ name: lab.name, labNum, projectRoot }));
       }
       labNum++;

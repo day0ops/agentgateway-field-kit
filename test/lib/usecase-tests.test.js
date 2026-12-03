@@ -443,3 +443,47 @@ describe('UseCaseTestRunner patch-resource action', () => {
     }
   });
 });
+
+describe('UseCaseTestRunner.testEnvVars', () => {
+  test('returns [] when there are no tests', () => {
+    expect(UseCaseTestRunner.testEnvVars(undefined)).toEqual([]);
+  });
+
+  test('collects header placeholders and get-token fallbacks across setup/steps/teardown', () => {
+    const tests = [
+      {
+        setup: [{ action: 'get-token', okta: {} }],
+        steps: [
+          { action: 'send-request', headers: { Authorization: 'Bearer ${OPENAI_API_KEY}' } },
+          { action: 'get-token', entra: { clientSecretEnvVar: 'MY_ENTRA_SECRET' } },
+          { action: 'get-token', keycloak: { grantType: 'password', username: 'u' } },
+        ],
+        teardown: [{ action: 'get-token', pingFederate: {} }],
+      },
+    ];
+    expect(UseCaseTestRunner.testEnvVars(tests)).toEqual([
+      'OKTA_ISSUER_CLIENT_ID',
+      'OPENAI_API_KEY',
+      'MY_ENTRA_SECRET',
+      'KEYCLOAK_PASSWORD',
+      'PINGFEDERATE_ISSUER_CLIENT_ID',
+    ]);
+  });
+
+  test('skips get-token steps that carry their credentials inline', () => {
+    const tests = [
+      {
+        steps: [
+          { action: 'get-token', okta: { clientId: 'abc' } },
+          { action: 'get-token', entra: { clientSecret: 's' } },
+          { action: 'get-token', entra: { discoveryUrl: 'https://x' } },
+          {
+            action: 'get-token',
+            keycloak: { grantType: 'password', username: 'u', password: 'p' },
+          },
+        ],
+      },
+    ];
+    expect(UseCaseTestRunner.testEnvVars(tests)).toEqual([]);
+  });
+});

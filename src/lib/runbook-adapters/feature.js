@@ -29,6 +29,16 @@ export const FeatureAdapter = {
 
     return _renderFromDryRun(lines, name, featureDir, projectRoot);
   },
+
+  /**
+   * Env vars a standalone feature reads when deployed with its default config.
+   * @param {{ name: string, projectRoot?: string }} opts
+   * @returns {Promise<Array<{name: string, required: boolean, description: string}>>}
+   */
+  async envVarsFor({ name, projectRoot = PROJECT_ROOT }) {
+    const { FeatureManager } = await import(join(projectRoot, 'features/index.js'));
+    return FeatureManager.envVars(name);
+  },
 };
 
 function _renderFromSidecar(lines, sidecarContent) {

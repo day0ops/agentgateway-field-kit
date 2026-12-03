@@ -2793,6 +2793,43 @@ export class UseCaseTestRunner {
   }
 
   /**
+   * Env vars a usecase's spec.tests read at run time: `${VAR}` header placeholders plus the
+   * get-token fallbacks this runner consults when a step omits the value inline. Keep in
+   * sync with those fallbacks (getTokenViaBrowserOkta, getTokenViaEntraClientCredentials, ...).
+   * @param {Array<object>|undefined} tests - spec.tests
+   * @returns {string[]} Unique env var names, in first-seen order
+   */
+  static testEnvVars(tests) {
+    const names = new Set();
+    const steps = (tests || []).flatMap(t => [
+      ...(t.setup || []),
+      ...(t.steps || []),
+      ...(t.teardown || []),
+    ]);
+    for (const step of steps) {
+      for (const value of Object.values(step.headers || {})) {
+        if (typeof value !== 'string') continue;
+        for (const [, name] of value.matchAll(/\$\{(\w+)\}/g)) names.add(name);
+      }
+      if (step.action !== 'get-token') continue;
+
+      if (step.entra) {
+        if (!step.entra.discoveryUrl && !step.entra.clientSecret) {
+          names.add(step.entra.clientSecretEnvVar || 'ENTRA_ISSUER_CLIENT_SECRET');
+        }
+      } else if (step.okta) {
+        if (!step.okta.clientId) names.add('OKTA_ISSUER_CLIENT_ID');
+      } else if (step.pingFederate) {
+        if (!step.pingFederate.clientId) names.add('PINGFEDERATE_ISSUER_CLIENT_ID');
+      } else if (step.keycloak?.grantType === 'password') {
+        if (!step.keycloak.username) names.add('KEYCLOAK_USERNAME');
+        if (!step.keycloak.password) names.add('KEYCLOAK_PASSWORD');
+      }
+    }
+    return [...names];
+  }
+
+  /**
    * Substitute {{bearerToken}}/{{actorToken}} placeholders in a verify step's
    * expect.contains/expect.notContains, so a test can assert against the exact token
    * value obtained earlier in the test (e.g. that an exchanged response no longer
