@@ -255,8 +255,10 @@ describe('UseCaseAdapter', () => {
       '-d \'{"messages":[{"role":"user","content":"What is your favorite poem?"}]}\''
     );
     expect(section).toContain('**Expect:** status=success');
-    expect(section).toContain('#### Block Banned Phrase');
-    expect(section).toContain('**Expect:** status=blocked, reason="keyword-scanner"');
+    expect(section).toContain('#### Mask Personal Data');
+    expect(section).toContain(
+      '**Expect:** status=success, notContains=["S1234567A","andy.tan@mail.com","8123 4567"]'
+    );
   });
 
   test('generate(timeouts-and-retries) renders setup/teardown steps in Test It', async () => {

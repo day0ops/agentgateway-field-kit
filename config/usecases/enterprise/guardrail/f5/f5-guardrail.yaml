@@ -74,16 +74,16 @@ spec:
             status: success
 
     # Requires the scanners configured in features/f5-guardrail/SETUP.md.
-    - name: block-banned-phrase
-      description: Block requests matching a keyword scanner configured on the F5 project
+    - name: mask-personal-data
+      description: Mask personal data (NRIC, email, phone) in prompts via F5 redact-mode scanners
       steps:
         - action: send-request
           endpoint: /openai
-          prompt: 'This story promotes violence and should be stopped.'
+          prompt: 'Repeat the following exactly: NRIC: S1234567A, Name: Andy Tan, Email: andy.tan@mail.com, Phone: +65 8123 4567'
         - action: verify
           expect:
-            status: blocked
-            reason: 'keyword-scanner'
+            status: success
+            notContains: ['S1234567A', 'andy.tan@mail.com', '8123 4567']
 
     # Requires the scanners configured in features/f5-guardrail/SETUP.md.
     - name: mask-credit-card
