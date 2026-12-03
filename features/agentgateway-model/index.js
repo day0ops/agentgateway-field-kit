@@ -90,6 +90,12 @@ export class AgentgatewayModelFeature extends Feature {
     }
   }
 
+  envVars() {
+    return this.models
+      .filter(model => model.provider)
+      .flatMap(model => this._providerHelper.providerEnvVars(model.provider));
+  }
+
   validate() {
     if (this.httpRoute) {
       if (!this.httpRoute.name) {

@@ -13,6 +13,7 @@ import { ProfileManager } from './profiles.js';
 import { EnvironmentManager } from './environment.js';
 import { ProfileSchema } from './profile-schema.js';
 import { mergeAddonConfig } from './addons.js';
+import { PROJECT_ROOT } from './paths.js';
 
 /**
  * Slugify heading text into a URL anchor.
@@ -67,7 +68,7 @@ export function scanHeadings(content) {
 export class RunbookBuilder {
   constructor(selection) {
     this.selection = selection;
-    this.projectRoot = selection.projectRoot ?? process.cwd();
+    this.projectRoot = selection.projectRoot ?? PROJECT_ROOT;
   }
 
   /**
@@ -142,15 +143,18 @@ export class RunbookBuilder {
     }
 
     const envVarMap = new Map(); // name → {name, required, description}
+    // A var stays required if any source requires it, regardless of collection order.
+    const addEnvVar = v => {
+      if (envVarMap.get(v.name)?.required === true) return;
+      envVarMap.set(v.name, v);
+    };
     const labSections = [];
     let labNum = 0;
 
     // ── Lab 0: Installation ─────────────────────────────────────────────────
-    InstallAdapter.envVars(profileData).forEach(v => envVarMap.set(v.name, v));
+    InstallAdapter.envVars(profileData).forEach(addEnvVar);
     for (const addonName of addons) {
-      (await AddonAdapter.envVarsFor(addonName, null, projectRoot)).forEach(v =>
-        envVarMap.set(v.name, v)
-      );
+      (await AddonAdapter.envVarsFor(addonName, null, projectRoot)).forEach(addEnvVar);
     }
 
     // Collect all env exports for the consolidated section
@@ -205,7 +209,7 @@ export class RunbookBuilder {
 
     // ── Lab 1: Providers ────────────────────────────────────────────────────
     if (providers.length > 0) {
-      ProviderAdapter.envVarsFor(providers).forEach(v => envVarMap.set(v.name, v));
+      (await ProviderAdapter.envVarsFor(providers, projectRoot)).forEach(addEnvVar);
       labSections.push(await ProviderAdapter.generate(providers, labNum, projectRoot));
       labNum++;
     }
@@ -213,6 +217,9 @@ export class RunbookBuilder {
     // ── Labs N: use cases + standalone features ─────────────────────────────
     for (const lab of labs) {
       if (lab.type === 'usecase') {
+        (await UseCaseAdapter.envVarsFor({ name: lab.name, projectRoot, environment })).forEach(
+          addEnvVar
+        );
         labSections.push(
           await UseCaseAdapter.generate({
             name: lab.name,
@@ -223,6 +230,7 @@ export class RunbookBuilder {
           })
         );
       } else if (lab.type === 'feature') {
+        (await FeatureAdapter.envVarsFor({ name: lab.name, projectRoot })).forEach(addEnvVar);
         labSections.push(await FeatureAdapter.generate({ name: lab.name, labNum, projectRoot }));
       }
       labNum++;
@@ -336,7 +344,7 @@ export class RunbookBuilder {
     }
 
     // Collapsible bash exports block for copy-paste convenience
-    if (dedupedExports.length > 0) {
+    if (dedupedVars.length > 0 || dedupedExports.length > 0) {
       const exportGroupOrder = ['versions', 'registry', 'settings', 'endpoints'];
       const groupComments = {
         versions: '# Component versions',
@@ -355,7 +363,20 @@ export class RunbookBuilder {
       lines.push('<summary>Copy-paste export block</summary>');
       lines.push('');
       lines.push('```bash');
-      let currentExportGroup = null;
+      // Optional credentials stay commented out so pasting doesn't blank a value already set.
+      const isRequired = v => v.required === true || v.required === 'true';
+      const requiredVars = dedupedVars.filter(isRequired);
+      const optionalVars = dedupedVars.filter(v => !isRequired(v));
+      if (requiredVars.length > 0) {
+        lines.push('# Credentials');
+        requiredVars.forEach(v => lines.push(`export ${v.name}=""`));
+      }
+      if (optionalVars.length > 0) {
+        if (requiredVars.length > 0) lines.push('');
+        lines.push('# Optional credentials');
+        optionalVars.forEach(v => lines.push(`# export ${v.name}=""`));
+      }
+      let currentExportGroup = dedupedVars.length > 0 ? 'credentials' : null;
       for (const e of sortedExports) {
         const group = e.group || 'settings';
         if (group !== currentExportGroup) {
@@ -394,7 +415,7 @@ export class RunbookBuilder {
     profileData = null,
     addons = [],
     addonConfigs = {},
-    projectRoot = process.cwd()
+    projectRoot = PROJECT_ROOT
   ) {
     const { agwRelease, agwCrdsRelease, gatewayApiChannel } = InstallAdapter.versions(profileData);
     const installFile =
@@ -476,7 +497,7 @@ export class RunbookPicker {
    * Choices are grouped by separators: Addons, Providers, Use Cases.
    * @returns {Promise<Array>}
    */
-  static async buildChoices(projectRoot = process.cwd()) {
+  static async buildChoices(projectRoot = PROJECT_ROOT) {
     const choices = [];
 
     // Addons
@@ -526,7 +547,7 @@ export class RunbookPicker {
    * @returns {Promise<import('./runbook.js').RunbookSelection>}
    */
   static async prompt() {
-    const projectRoot = process.cwd();
+    const projectRoot = PROJECT_ROOT;
     const title = await Prompts.input('Runbook title:', 'Agentgateway Runbook');
 
     // Profile selection

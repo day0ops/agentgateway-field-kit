@@ -87,6 +87,17 @@ export class OAuthAccessTokenValidationFeature extends Feature {
     return 'oauth-access-token-validation';
   }
 
+  envVars() {
+    if (this.jwksMode !== 'inline' || this.config.inlineJwks) return [];
+    return [
+      {
+        name: 'KEYCLOAK_CERT_KEYS',
+        required: true,
+        description: "Keycloak realm JWKS JSON, for jwksMode 'inline'",
+      },
+    ];
+  }
+
   validate() {
     if (this.jwksMode === 'inline' && !this.inlineJwks) {
       throw new Error(

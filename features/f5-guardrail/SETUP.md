@@ -16,3 +16,7 @@ export CAI_PROJECT=<the project id, friendlyId, or name from step 4>
 ```
 
 Deploying the usecase fails fast if any of these is unset.
+
+## Metrics
+
+With the telemetry addon installed, the adapter's `guardrail_*` metrics are scraped automatically and shown in the security-audit dashboard's "Third-party Guardrails" row.

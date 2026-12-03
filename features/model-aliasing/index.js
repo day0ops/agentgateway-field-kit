@@ -30,6 +30,11 @@ export class ModelAliasingFeature extends Feature {
     this._providerHelper.adoptParentContext(this);
   }
 
+  envVars() {
+    const { provider } = this.config;
+    return provider ? this._providerHelper.providerEnvVars(provider) : [];
+  }
+
   validate() {
     if (!this.config.provider) {
       throw new Error('model-aliasing: provider is required');

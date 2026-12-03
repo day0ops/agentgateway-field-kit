@@ -1,5 +1,5 @@
 import { spawn } from 'child_process';
-import { Feature, FeatureManager } from '../../src/lib/feature.js';
+import { Feature, FeatureManager, KEYCLOAK_ADMIN_ENV_VARS } from '../../src/lib/feature.js';
 import { CommandRunner, KubernetesHelper } from '../../src/lib/common.js';
 import { EDITION_GATEWAY_NAME } from '../../src/lib/editions.js';
 
@@ -101,6 +101,10 @@ export class WorkloadAgentFeature extends Feature {
 
   getFeaturePath() {
     return 'workload-agent';
+  }
+
+  envVars() {
+    return this.mayActClaim ? KEYCLOAK_ADMIN_ENV_VARS : [];
   }
 
   validate() {

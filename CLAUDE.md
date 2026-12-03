@@ -87,6 +87,8 @@ Features live in `features/<name>/index.js` (one capability per directory), addo
 
 `agw runbook generate` builds a Markdown runbook from profiles/addons/providers/use cases. Each addon's `runbook.js` hand-reconstructs its install/cleanup commands rather than executing the real code, so it silently drifts if not updated alongside the addon. Update it in the same change whenever an addon's install/cleanup logic changes.
 
+The runbook's env var table lists only what features declare via `envVars()`, so a feature that starts reading a new `process.env` var must override `envVars()` in the same change. Test-only env vars come from `UseCaseTestRunner.testEnvVars()`, which must track the runner's own `process.env` fallbacks.
+
 ### Editions
 
 Two editions: **enterprise** (default, needs `ENTERPRISE_AGENTGATEWAY_LICENSE`) and **opensource** (opt-in via `spec.edition: opensource`). This picks which Helm chart/CRDs get installed and which CRD group features emit.

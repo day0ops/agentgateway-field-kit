@@ -189,6 +189,24 @@ export class McpConnectorFeature extends Feature {
     return 'mcp-connector';
   }
 
+  envVars() {
+    const provider = this.displayName || this.provider;
+    const required = !this.dcrCapable;
+    const suffix = required ? '' : ' (auto-registered via DCR if unset)';
+    return [
+      {
+        name: this.clientIdEnvVar,
+        required,
+        description: `${provider} OAuth client ID${suffix}`,
+      },
+      {
+        name: this.clientSecretEnvVar,
+        required,
+        description: `${provider} OAuth client secret${suffix}`,
+      },
+    ];
+  }
+
   validate() {
     const hasClientId = !!this.clientId;
     const hasClientSecret = !!this.clientSecret;

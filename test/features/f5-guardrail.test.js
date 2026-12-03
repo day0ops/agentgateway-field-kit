@@ -47,6 +47,31 @@ describe('F5GuardrailFeature', () => {
     expect(tokenEnv.valueFrom.secretKeyRef).toEqual({ name: 'f5-aisec-secret', key: 'token' });
   });
 
+  test('sets OTel Prometheus exporter env vars and a metrics port', async () => {
+    const docs = await FeatureManager.deploy('f5-guardrail', config, { dryRun: true });
+    const container = deploymentDoc(docs).spec.template.spec.containers[0];
+    const envMap = Object.fromEntries(container.env.map(e => [e.name, e.value]));
+    expect(envMap.OTEL_METRICS_EXPORTER).toBe('prometheus');
+    expect(envMap.OTEL_EXPORTER_PROMETHEUS_HOST).toBe('0.0.0.0');
+    expect(envMap.OTEL_EXPORTER_PROMETHEUS_PORT).toBe('9464');
+    expect(envMap.OTEL_SERVICE_NAME).toBe('f5-guardrail-webhook');
+    expect(container.ports).toContainEqual({ name: 'metrics', containerPort: 9464 });
+  });
+
+  test('emits a PodMonitor for the adapter in dryRun without a CRD lookup', async () => {
+    const docs = await FeatureManager.deploy('f5-guardrail', config, { dryRun: true });
+    const monitor = docs.map(d => yaml.load(d)).find(d => d.kind === 'PodMonitor');
+    expect(monitor.metadata.name).toBe('f5-guardrail-webhook-metrics');
+    expect(monitor.metadata.namespace).toBe('agentgateway-system');
+    expect(monitor.metadata.labels).toEqual({
+      'app.kubernetes.io/managed-by': 'agentgateway-demo',
+      'agentgateway.dev/feature': 'f5-guardrail',
+    });
+    expect(monitor.spec.selector.matchLabels).toEqual({ app: 'f5-guardrail-webhook' });
+    expect(monitor.spec.podMetricsEndpoints).toEqual([{ port: 'metrics' }]);
+    expect(monitor.spec.namespaceSelector).toBeUndefined();
+  });
+
   test('rejects edition: opensource before touching Kubernetes', async () => {
     await expect(
       FeatureManager.deploy('f5-guardrail', config, { dryRun: true, edition: 'opensource' })

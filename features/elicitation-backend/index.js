@@ -111,8 +111,8 @@ export class ElicitationBackendFeature extends Feature {
     this.provider = (config.provider || 'github').toLowerCase();
     this.mode = (config.mode || 'interactive').toLowerCase();
 
-    const clientIdEnvVar = config.clientIdEnvVar || `${this.provider.toUpperCase()}_CLIENT_ID`;
-    this.clientId = config.clientId || process.env[clientIdEnvVar] || '';
+    this.clientIdEnvVar = config.clientIdEnvVar || `${this.provider.toUpperCase()}_CLIENT_ID`;
+    this.clientId = config.clientId || process.env[this.clientIdEnvVar] || '';
 
     const defaults = PROVIDER_DEFAULTS[this.provider] || {};
     this.authorizeUrl = config.authorizeUrl || defaults.authorizeUrl || '';
@@ -132,6 +132,17 @@ export class ElicitationBackendFeature extends Feature {
 
   getFeaturePath() {
     return 'elicitation-backend';
+  }
+
+  envVars() {
+    if (this.mode === 'brokered' || this.config.clientId) return [];
+    return [
+      {
+        name: this.clientIdEnvVar,
+        required: true,
+        description: `${this.provider} OAuth app client ID`,
+      },
+    ];
   }
 
   validate() {

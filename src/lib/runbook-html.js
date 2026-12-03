@@ -2,6 +2,7 @@
 import { Marked } from 'marked';
 import { scanHeadings, slugify } from './runbook.js';
 import { usecaseTitle } from './runbook-adapters/usecase.js';
+import { codifyProse } from './runbook-adapters/codify.js';
 
 const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js';
 const HLJS_JS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/highlight.min.js';
@@ -344,7 +345,12 @@ function _splitIntoChunks(content) {
   const preamble = lines.slice(0, headingIdx[0] ?? lines.length).join('\n');
   const chunks = headingIdx.map((start, i) => {
     const end = i + 1 < headingIdx.length ? headingIdx[i + 1] : lines.length;
-    return lines.slice(start, end).join('\n');
+    // Drop the markdown's trailing `---` section separator: each chunk is its own card, and a
+    // leftover <hr> lands inside the last test case's Expect pane.
+    return lines
+      .slice(start, end)
+      .join('\n')
+      .replace(/\n+---\s*$/, '');
   });
 
   return { preamble, chunks };
@@ -411,7 +417,7 @@ function _renderHero(selection, marked) {
 
   const usecase = usecases[0];
   const description = usecase.metadata?.description;
-  const descriptionHtml = description ? marked.parse(description) : '';
+  const descriptionHtml = description ? marked.parse(codifyProse(description)) : '';
 
   return `<header class="hero">
 <h2>${_escapeHtml(usecaseTitle(usecase))}</h2>
@@ -455,7 +461,8 @@ function _markTestCases(body) {
   let state = null; // null | 'meta' | 'request' | 'expect'
   let inTestCase = false;
 
-  const emit = token => out.push(token, '');
+  // Blank lines on both sides keep a marker from being absorbed into a preceding blockquote.
+  const emit = token => out.push('', token, '');
 
   const closeState = () => {
     if (state === 'meta') emit('@@/TEST_META@@');
@@ -599,6 +606,8 @@ blockquote {
   border-left: 4px solid var(--accent);
   border-radius: 0 8px 8px 0;
 }
+/* Inline code on an accent-dim background needs a contrasting fill to stay visible. */
+blockquote code, .test-case-request :not(pre) > code { background: var(--surface); }
 blockquote p { margin: 0; }
 blockquote p + p { margin-top: 0.5rem; }
 

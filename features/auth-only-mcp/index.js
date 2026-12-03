@@ -1,4 +1,4 @@
-import { Feature } from '../../src/lib/feature.js';
+import { Feature, KEYCLOAK_ADMIN_ENV_VARS } from '../../src/lib/feature.js';
 import { KubernetesHelper, CommandRunner } from '../../src/lib/common.js';
 import { TokenExchangeFeature } from '../token-exchange/index.js';
 import { OauthIssuerRouteFeature } from '../oauth-issuer-route/index.js';
@@ -233,6 +233,21 @@ export class AuthOnlyMcpFeature extends Feature {
       this.preIssuance.extAuthz?.image ||
       'australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/preissuance-ext-authz:0.1.0'
     );
+  }
+
+  envVars() {
+    const vars =
+      this.configureDynamicRegistration || this.preIssuanceEnabled
+        ? [...KEYCLOAK_ADMIN_ENV_VARS]
+        : [];
+    if (!this.config.clientSecret && this.config.clientSecretEnvVar) {
+      vars.push({
+        name: this.config.clientSecretEnvVar,
+        required: false,
+        description: `Keycloak '${this.clientId}' client secret (default: 'agw-issuer-secret')`,
+      });
+    }
+    return vars;
   }
 
   validate() {

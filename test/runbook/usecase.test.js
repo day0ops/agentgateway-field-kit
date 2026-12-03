@@ -57,13 +57,13 @@ describe('UseCaseAdapter', () => {
     expect(section).toContain('### Step');
   });
 
-  test('generate(apikey-auth) contains yaml blocks from dryRun or sidecar', async () => {
+  test('generate(apikey-auth) contains apply heredocs from dryRun', async () => {
     const section = await UseCaseAdapter.generate({
       name: 'apikey-auth',
       labNum: 2,
       deployedProviders: ['openai'],
     });
-    expect(section).toContain('```yaml');
+    expect(section).toContain("kubectl apply -f - <<'EOF'");
   });
 
   test('generate() with empty-root projectRoot throws for valid use case (not found in empty dir)', async () => {
@@ -254,20 +254,61 @@ describe('UseCaseAdapter', () => {
     expect(section).toContain(
       '-d \'{"messages":[{"role":"user","content":"What is your favorite poem?"}]}\''
     );
-    expect(section).toContain('**Expect:** status=success');
-    expect(section).toContain('#### Block Banned Phrase');
-    expect(section).toContain('**Expect:** status=blocked, reason="keyword-scanner"');
+    expect(section).toContain('**Expect:** `status=success`');
+    expect(section).toContain('#### Mask Personal Data');
+    expect(section).toContain(
+      '**Expect:** `status=success`, `notContains=["S1234567A","andy.tan@mail.com","8123 4567"]`'
+    );
+    expect(section).toContain('#### Block Prompt Injection');
+    expect(section).toContain('**Expect:** `status=blocked`, `reason="F5 AI Guardrails"`');
   });
 
-  test('generate(timeouts-and-retries) renders setup/teardown steps in Test It', async () => {
+  test('generate(timeouts-and-retries) renders setup/teardown as runnable commands', async () => {
     const section = await UseCaseAdapter.generate({
       name: 'timeouts-and-retries',
       labNum: 1,
       deployedProviders: [],
     });
     expect(section).toContain('### Test It');
-    expect(section).toContain('**Setup:** `scale-deployment`: name=mock-openai, replicas=0');
-    expect(section).toContain('**Teardown:** `scale-deployment`: name=mock-openai, replicas=1');
+    expect(section).toContain(
+      '**Setup:**\n\n```bash\n# Scale the mock-openai deployment to 0 replicas\nkubectl scale deployment mock-openai -n ${AGW_NAMESPACE} --replicas 0'
+    );
+    expect(section).toContain(
+      '**Teardown:**\n\n```bash\n# Scale the mock-openai deployment to 1 replica\nkubectl scale deployment mock-openai -n ${AGW_NAMESPACE} --replicas 1'
+    );
+  });
+
+  test('generate(f5-guardrail) renders patch-resource and wait as kubectl and sleep', async () => {
+    const section = await UseCaseAdapter.generate({
+      name: 'f5-guardrail',
+      labNum: 1,
+      deployedProviders: [],
+    });
+    expect(section).toContain(
+      'kubectl patch service f5-guardrail-webhook -n ${AGW_NAMESPACE} --type merge \\\n  -p \'{"spec":{"selector":{"app":"f5-guardrail-webhook-unavailable"}}}\''
+    );
+    expect(section).toContain('# Wait 3s for the change to take effect\nsleep 3');
+    expect(section).toContain(
+      '# Take the webhook offline by pointing its Service at no pods\nkubectl patch service'
+    );
+    expect(section).not.toContain('summary=');
+  });
+
+  test('generate(daily-quota) renders budget steps against the quota-management API', async () => {
+    const section = await UseCaseAdapter.generate({
+      name: 'daily-quota',
+      labNum: 1,
+      deployedProviders: [],
+    });
+    expect(section).toContain(
+      `psql -U budget -d budget_management -c "UPDATE budget_definitions SET current_usage_usd = 4.5 WHERE entity_type = 'provider' AND name = 'openai'"`
+    );
+    expect(section).toContain(
+      'kubectl port-forward -n agentgateway-system svc/quota-management 18080:8080 >/dev/null &'
+    );
+    expect(section).toContain(
+      'curl -s -X POST "http://localhost:18080/api/v1/budgets/$BUDGET_ID/reset"'
+    );
   });
 
   test('curl rendering: headers forward, GET omits body/Content-Type, embedded quotes are shell-escaped', async () => {
@@ -366,6 +407,54 @@ describe('UseCaseAdapter', () => {
         "-H 'Authorization: Bearer <token from an earlier get-token step>'"
       );
       expect(section).toContain('--connect-to alpha.sni-demo.local:8443:${AGW_GATEWAY_HOST}:8443');
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('envVarsFor(f5-guardrail) lists the F5 and provider credentials its features read', async () => {
+    const names = (await UseCaseAdapter.envVarsFor({ name: 'f5-guardrail' })).map(v => v.name);
+    expect(names).toEqual(
+      expect.arrayContaining(['OPENAI_API_KEY', 'F5_AISEC_URL', 'F5_AISEC_TOKEN', 'CAI_PROJECT'])
+    );
+  });
+
+  test('generate() notes test-only env vars in Test It, omitting ones the features already need', async () => {
+    const tmpRoot = mkdtempSync(join(tmpdir(), 'uc-test-env-'));
+    const usecaseDir = join(tmpRoot, 'config', 'usecases', 'enterprise', 'test-env');
+    await mkdir(usecaseDir, { recursive: true });
+    await mkdir(join(tmpRoot, 'features'), { recursive: true });
+    await writeFile(
+      join(tmpRoot, 'features', 'index.js'),
+      `export * from '${join(process.cwd(), 'features', 'index.js')}';`
+    );
+    await writeFile(
+      join(usecaseDir, 'test-env.yaml'),
+      [
+        'apiVersion: agentgateway.demo/v1',
+        'kind: UseCase',
+        'metadata:',
+        '  name: test-env',
+        'spec:',
+        '  features:',
+        '    - name: guardrail-webhook',
+        '  tests:',
+        '    - name: live',
+        '      steps:',
+        '        - action: send-request',
+        '          headers:',
+        '            X-Opik: ${OPIK_API_KEY}',
+        '            X-Key: ${TEST_ONLY_KEY}',
+      ].join('\n')
+    );
+    try {
+      const section = await UseCaseAdapter.generate({
+        name: 'test-env',
+        labNum: 1,
+        projectRoot: tmpRoot,
+      });
+      expect(section).toContain('the live tests also read `TEST_ONLY_KEY`.');
+      expect(section).not.toMatch(/live tests also read[^\n]*OPIK_API_KEY/);
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }

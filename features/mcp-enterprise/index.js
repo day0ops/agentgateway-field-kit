@@ -106,6 +106,17 @@ export class McpEnterpriseFeature extends Feature {
     return this.auth?.secretRef || { name: this.authSecretName, key: this.authSecretKey };
   }
 
+  envVars() {
+    if (!this.auth?.valueEnvVar || this.auth.value || this.auth.secretRef) return [];
+    return [
+      {
+        name: this.auth.valueEnvVar,
+        required: true,
+        description: `${this.auth.header} header value for MCP backend '${this.backendName}'`,
+      },
+    ];
+  }
+
   validate() {
     const validToolModes = ['Standard', 'Search', 'Code', 'CodeSearch'];
     if (this.toolMode && !validToolModes.includes(this.toolMode)) {
@@ -268,7 +279,9 @@ export class McpEnterpriseFeature extends Feature {
       },
       type: 'Opaque',
       stringData: {
-        [this.authSecretKey]: this.dryRun ? '<set auth.value>' : this.authValue,
+        [this.authSecretKey]: this.dryRun
+          ? `<set ${this.auth.value ? 'auth.value' : this.auth.valueEnvVar}>`
+          : this.authValue,
       },
     };
     await this.applyResource(secret);

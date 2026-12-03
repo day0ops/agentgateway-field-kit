@@ -19,7 +19,7 @@ function findDoc(docs, kind, name) {
 }
 
 describe('OAuthAuthorizationCodeFeature clientSecretEnvVar', () => {
-  test('reads the secret from a configured env var name instead of the KEYCLOAK_SECRET default', async () => {
+  test('names the configured env var instead of the KEYCLOAK_SECRET default, masked in dry run', async () => {
     const original = process.env.TEST_EXT_AUTH_SECRET;
     process.env.TEST_EXT_AUTH_SECRET = 'from-custom-env-var';
     try {
@@ -35,7 +35,7 @@ describe('OAuthAuthorizationCodeFeature clientSecretEnvVar', () => {
         { dryRun: true }
       );
       const secret = findDoc(docs, 'Secret', 'oauth-keycloak');
-      expect(secret.stringData['client-secret']).toBe('from-custom-env-var');
+      expect(secret.stringData['client-secret']).toBe('<set TEST_EXT_AUTH_SECRET>');
     } finally {
       if (original === undefined) delete process.env.TEST_EXT_AUTH_SECRET;
       else process.env.TEST_EXT_AUTH_SECRET = original;

@@ -60,7 +60,7 @@ export async function generate(_subIndex, profileAddonConfig) {
   lines.push('#### Bootstrap store, authorization model, and seed tuples');
   lines.push('');
   lines.push(
-    'The Service is ClusterIP-only, so bootstrap runs over a port-forward. See addons/openfga/config/authorization-model.json for the model and addons/openfga/index.js (SEED_TUPLES) for the seed tuples.'
+    'The Service is ClusterIP-only, so bootstrap runs over a port-forward. See `addons/openfga/config/authorization-model.json` for the model and `addons/openfga/index.js` (`SEED_TUPLES`) for the seed tuples.'
   );
   lines.push('');
   lines.push('```bash');

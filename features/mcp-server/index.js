@@ -181,6 +181,16 @@ export class McpServerFeature extends Feature {
     return 'mcp-server';
   }
 
+  envVars() {
+    return (this.targets || [])
+      .filter(t => t.secretRef?.envVar)
+      .map(t => ({
+        name: t.secretRef.envVar,
+        required: true,
+        description: `Authorization token for MCP target '${t.name}'`,
+      }));
+  }
+
   validate() {
     const validProtocols = ['SSE', 'StreamableHTTP'];
     if (!validProtocols.includes(this.protocol)) {

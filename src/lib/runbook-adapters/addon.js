@@ -2,6 +2,7 @@
 import { readdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { PROJECT_ROOT } from '../paths.js';
 
 function _titleCase(str) {
   return str
@@ -25,7 +26,7 @@ export const AddonAdapter = {
    * @param {string} [projectRoot]
    * @returns {Promise<string[]>}
    */
-  async knownAddons(projectRoot = process.cwd()) {
+  async knownAddons(projectRoot = PROJECT_ROOT) {
     const addonsDir = join(projectRoot, 'addons');
     if (!existsSync(addonsDir)) return [];
     try {
@@ -49,7 +50,7 @@ export const AddonAdapter = {
    * @param {string} [projectRoot]
    * @returns {Promise<Array<{name: string, required: boolean|string, description: string}>>}
    */
-  async envVarsFor(name, cfg = null, projectRoot = process.cwd()) {
+  async envVarsFor(name, cfg = null, projectRoot = PROJECT_ROOT) {
     const sidecar = await _loadSidecar(name, projectRoot);
     return sidecar?.envVarsFor(cfg) ?? [];
   },
@@ -61,7 +62,7 @@ export const AddonAdapter = {
    * @param {string} [projectRoot]
    * @returns {Promise<Array<{key: string, value: string, group: string}>>}
    */
-  async envExportsFor(name, cfg = null, projectRoot = process.cwd()) {
+  async envExportsFor(name, cfg = null, projectRoot = PROJECT_ROOT) {
     const sidecar = await _loadSidecar(name, projectRoot);
     return sidecar?.envExportsFor(cfg) ?? [];
   },
@@ -74,7 +75,7 @@ export const AddonAdapter = {
    * @param {string} [projectRoot]
    * @returns {Promise<string>}
    */
-  async generate(name, subIndex = 0, cfg = null, projectRoot = process.cwd()) {
+  async generate(name, subIndex = 0, cfg = null, projectRoot = PROJECT_ROOT) {
     const sidecar = await _loadSidecar(name, projectRoot);
     if (!sidecar) {
       return `### ${_titleCase(name)}\n\n_No \`runbook.js\` sidecar found for addon \`${name}\`._`;
@@ -90,7 +91,7 @@ export const AddonAdapter = {
    * @param {string} [projectRoot]
    * @returns {Promise<string|null>}
    */
-  async cleanupFor(name, cfg = null, projectRoot = process.cwd()) {
+  async cleanupFor(name, cfg = null, projectRoot = PROJECT_ROOT) {
     const sidecar = await _loadSidecar(name, projectRoot);
     if (!sidecar?.cleanup) return null;
     return sidecar.cleanup(cfg);

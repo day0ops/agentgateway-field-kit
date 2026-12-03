@@ -50,6 +50,12 @@ export class ModelFailoverFeature extends Feature {
     });
   }
 
+  // Providers whose Backend already exists in the cluster reuse its auth and need no env var,
+  // which only a live lookup can tell - so the runbook lists every provider's credentials.
+  envVars() {
+    return this.providers.flatMap(p => this._providerHelper.providerEnvVars(p));
+  }
+
   getFeaturePath() {
     return this.name;
   }

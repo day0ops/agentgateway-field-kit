@@ -2,6 +2,9 @@
 import { readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { PROJECT_ROOT } from '../paths.js';
+import { codifyProse } from './codify.js';
+import { manifestBlock } from './manifest.js';
 
 export const FeatureAdapter = {
   /**
@@ -10,7 +13,7 @@ export const FeatureAdapter = {
    * @param {{ name: string, labNum: number, projectRoot?: string }} opts
    * @returns {Promise<string>}
    */
-  async generate({ name, labNum, projectRoot = process.cwd() }) {
+  async generate({ name, labNum, projectRoot = PROJECT_ROOT }) {
     const featureDir = join(projectRoot, 'features', name);
     if (!existsSync(featureDir)) {
       throw new Error(`Feature '${name}' not found at ${featureDir}`);
@@ -28,6 +31,16 @@ export const FeatureAdapter = {
 
     return _renderFromDryRun(lines, name, featureDir, projectRoot);
   },
+
+  /**
+   * Env vars a standalone feature reads when deployed with its default config.
+   * @param {{ name: string, projectRoot?: string }} opts
+   * @returns {Promise<Array<{name: string, required: boolean, description: string}>>}
+   */
+  async envVarsFor({ name, projectRoot = PROJECT_ROOT }) {
+    const { FeatureManager } = await import(join(projectRoot, 'features/index.js'));
+    return FeatureManager.envVars(name);
+  },
 };
 
 function _renderFromSidecar(lines, sidecarContent) {
@@ -38,7 +51,7 @@ function _renderFromSidecar(lines, sidecarContent) {
   // Narrative = everything before first ##
   const narrativeMatch = sidecarContent.match(/^([\s\S]*?)(?=\n##|\s*$)/);
   if (narrativeMatch && narrativeMatch[1].trim()) {
-    lines.push(narrativeMatch[1].trim());
+    lines.push(codifyProse(narrativeMatch[1].trim()));
     lines.push('');
   }
 
@@ -63,7 +76,7 @@ async function _renderFromDryRun(lines, name, featureDir, projectRoot) {
   // Extract description from JSDoc in index.js
   const description = await _extractJsDocDescription(join(featureDir, 'index.js'));
   if (description) {
-    lines.push(description);
+    lines.push(codifyProse(description));
     lines.push('');
   }
 
@@ -80,12 +93,7 @@ async function _renderFromDryRun(lines, name, featureDir, projectRoot) {
   }
 
   if (yamls && yamls.length > 0) {
-    for (const doc of yamls) {
-      lines.push('```yaml');
-      lines.push(doc.trim());
-      lines.push('```');
-      lines.push('');
-    }
+    for (const doc of yamls) lines.push(...manifestBlock(doc));
   } else {
     lines.push('```bash');
     lines.push(`# Deploy this feature via the agw CLI`);

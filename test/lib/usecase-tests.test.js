@@ -1,6 +1,7 @@
-import { test, expect, describe, beforeAll, afterAll } from 'bun:test';
+import { test, expect, describe, beforeAll, afterAll, spyOn } from 'bun:test';
 import { createServer } from 'http';
 import { UseCaseTestRunner } from '../../src/lib/usecase-tests.js';
+import { KubernetesHelper } from '../../src/lib/common.js';
 
 function startEchoServer() {
   return new Promise(resolve => {
@@ -402,5 +403,87 @@ describe('UseCaseTestRunner.registerClient', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('UseCaseTestRunner patch-resource action', () => {
+  const spinner = { setText() {}, spinner: { text: '' } };
+
+  test('runs kubectl patch with a JSON merge patch in the gateway namespace', async () => {
+    const kubectl = spyOn(KubernetesHelper, 'kubectl').mockResolvedValue({ exitCode: 0 });
+    try {
+      await UseCaseTestRunner.executeTestSteps(
+        {
+          steps: [
+            {
+              action: 'patch-resource',
+              kind: 'Service',
+              name: 'webhook',
+              patch: { spec: { selector: { app: 'nowhere' } } },
+            },
+          ],
+        },
+        'test',
+        { namespace: 'agentgateway-system' },
+        spinner
+      );
+      expect(kubectl).toHaveBeenCalledWith([
+        'patch',
+        'Service',
+        'webhook',
+        '-n',
+        'agentgateway-system',
+        '--type',
+        'merge',
+        '-p',
+        '{"spec":{"selector":{"app":"nowhere"}}}',
+      ]);
+    } finally {
+      kubectl.mockRestore();
+    }
+  });
+});
+
+describe('UseCaseTestRunner.testEnvVars', () => {
+  test('returns [] when there are no tests', () => {
+    expect(UseCaseTestRunner.testEnvVars(undefined)).toEqual([]);
+  });
+
+  test('collects header placeholders and get-token fallbacks across setup/steps/teardown', () => {
+    const tests = [
+      {
+        setup: [{ action: 'get-token', okta: {} }],
+        steps: [
+          { action: 'send-request', headers: { Authorization: 'Bearer ${OPENAI_API_KEY}' } },
+          { action: 'get-token', entra: { clientSecretEnvVar: 'MY_ENTRA_SECRET' } },
+          { action: 'get-token', keycloak: { grantType: 'password', username: 'u' } },
+        ],
+        teardown: [{ action: 'get-token', pingFederate: {} }],
+      },
+    ];
+    expect(UseCaseTestRunner.testEnvVars(tests)).toEqual([
+      'OKTA_ISSUER_CLIENT_ID',
+      'OPENAI_API_KEY',
+      'MY_ENTRA_SECRET',
+      'KEYCLOAK_PASSWORD',
+      'PINGFEDERATE_ISSUER_CLIENT_ID',
+    ]);
+  });
+
+  test('skips get-token steps that carry their credentials inline', () => {
+    const tests = [
+      {
+        steps: [
+          { action: 'get-token', okta: { clientId: 'abc' } },
+          { action: 'get-token', entra: { clientSecret: 's' } },
+          { action: 'get-token', entra: { discoveryUrl: 'https://x' } },
+          {
+            action: 'get-token',
+            keycloak: { grantType: 'password', username: 'u', password: 'p' },
+          },
+        ],
+      },
+    ];
+    expect(UseCaseTestRunner.testEnvVars(tests)).toEqual([]);
   });
 });

@@ -100,6 +100,10 @@ export class OauthTokenExchangeFeature extends Feature {
     return this.config.clientAuth || {};
   }
 
+  get clientSecretEnvVar() {
+    return this.clientAuth.clientSecretEnvVar || 'OAUTH_TOKEN_EXCHANGE_CLIENT_SECRET';
+  }
+
   get audiences() {
     return this.config.audiences || null;
   }
@@ -117,11 +121,7 @@ export class OauthTokenExchangeFeature extends Feature {
   }
 
   get clientSecret() {
-    return (
-      this.clientAuth.clientSecret ||
-      process.env[this.clientAuth.clientSecretEnvVar || 'OAUTH_TOKEN_EXCHANGE_CLIENT_SECRET'] ||
-      ''
-    );
+    return this.clientAuth.clientSecret || process.env[this.clientSecretEnvVar] || '';
   }
 
   get labels() {
@@ -141,6 +141,17 @@ export class OauthTokenExchangeFeature extends Feature {
 
   get clientSecretName() {
     return `${this.prefix}-client-secret`;
+  }
+
+  envVars() {
+    if (this.clientAuth.clientSecret) return [];
+    return [
+      {
+        name: this.clientSecretEnvVar,
+        required: true,
+        description: 'OAuth token exchange client secret',
+      },
+    ];
   }
 
   async deploy() {
@@ -220,7 +231,9 @@ export class OauthTokenExchangeFeature extends Feature {
       },
       type: 'Opaque',
       stringData: {
-        [secretKey]: this.dryRun ? '<set clientAuth.clientSecret>' : this.clientSecret,
+        [secretKey]: this.dryRun
+          ? `<set ${this.clientAuth.clientSecret ? 'clientAuth.clientSecret' : this.clientSecretEnvVar}>`
+          : this.clientSecret,
       },
     };
     await this.applyResource(secret);

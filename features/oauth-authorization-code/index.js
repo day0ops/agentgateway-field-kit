@@ -78,8 +78,8 @@ export class OAuthAuthorizationCodeFeature extends Feature {
     this.keycloakServicePort = kc.servicePort || 443;
 
     this.clientId = config.clientId || process.env.KEYCLOAK_CLIENT_ID || 'agw-client';
-    const clientSecretEnvVar = config.clientSecretEnvVar || 'KEYCLOAK_SECRET';
-    this.clientSecret = config.clientSecret || process.env[clientSecretEnvVar] || '';
+    this.clientSecretEnvVar = config.clientSecretEnvVar || 'KEYCLOAK_SECRET';
+    this.clientSecret = config.clientSecret || process.env[this.clientSecretEnvVar] || '';
     this.appUrl = config.appUrl || null;
     this.callbackPath = config.callbackPath || '/openai';
 
@@ -113,6 +113,32 @@ export class OAuthAuthorizationCodeFeature extends Feature {
 
   getFeaturePath() {
     return 'oauth-authorization-code';
+  }
+
+  envVars() {
+    const vars = [];
+    if (!this.config.clientId) {
+      vars.push({
+        name: 'KEYCLOAK_CLIENT_ID',
+        required: false,
+        description: "Keycloak OAuth client ID (default: 'agw-client')",
+      });
+    }
+    if (!this.config.clientSecret) {
+      vars.push({
+        name: this.clientSecretEnvVar,
+        required: true,
+        description: 'Keycloak OAuth client secret',
+      });
+    }
+    if (!this.appUrl) {
+      vars.push({
+        name: 'INGRESS_GW_ADDRESS',
+        required: false,
+        description: 'Gateway address for the OAuth callback URL',
+      });
+    }
+    return vars;
   }
 
   validate() {
@@ -203,9 +229,10 @@ export class OAuthAuthorizationCodeFeature extends Feature {
   }
 
   async deployOAuthSecret() {
+    // An env-sourced secret is masked in dry run even when set, so it never lands in output.
     const clientSecret =
-      this.dryRun && !this.clientSecret
-        ? '<set clientSecret or KEYCLOAK_SECRET>'
+      this.dryRun && !this.config.clientSecret
+        ? `<set ${this.clientSecretEnvVar}>`
         : this.clientSecret;
 
     const secret = {

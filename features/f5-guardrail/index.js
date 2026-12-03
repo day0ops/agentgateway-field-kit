@@ -2,6 +2,8 @@ import { Feature } from '../../src/lib/feature.js';
 import { KubernetesHelper } from '../../src/lib/common.js';
 import { policyApiVersion, POLICY_KIND } from '../../src/lib/editions.js';
 
+const METRICS_PORT = 9464;
+
 /**
  * F5 Guardrail Feature
  *
@@ -36,6 +38,22 @@ import { policyApiVersion, POLICY_KIND } from '../../src/lib/editions.js';
  */
 export class F5GuardrailFeature extends Feature {
   static SUPPORTED_EDITIONS = ['enterprise'];
+
+  envVars() {
+    return [
+      { name: 'F5_AISEC_URL', required: true, description: 'F5 AI Guardrails console base URL' },
+      { name: 'F5_AISEC_TOKEN', required: true, description: 'F5 AI Guardrails API token' },
+      ...(this.f5Config.projectName
+        ? []
+        : [
+            {
+              name: 'CAI_PROJECT',
+              required: true,
+              description: 'F5 AI Guardrails project id, friendlyId, or name',
+            },
+          ]),
+    ];
+  }
 
   validate() {
     return true;
@@ -143,6 +161,10 @@ export class F5GuardrailFeature extends Feature {
           },
         },
       },
+      { name: 'OTEL_METRICS_EXPORTER', value: 'prometheus' },
+      { name: 'OTEL_EXPORTER_PROMETHEUS_HOST', value: '0.0.0.0' },
+      { name: 'OTEL_EXPORTER_PROMETHEUS_PORT', value: String(METRICS_PORT) },
+      { name: 'OTEL_SERVICE_NAME', value: serviceName },
     ];
 
     await this.applyResource({
@@ -168,7 +190,7 @@ export class F5GuardrailFeature extends Feature {
               {
                 name: 'webhook',
                 image,
-                ports: [{ containerPort: port }],
+                ports: [{ containerPort: port }, { name: 'metrics', containerPort: METRICS_PORT }],
                 env,
                 resources: {
                   requests: { memory: '128Mi', cpu: '100m' },
@@ -210,7 +232,30 @@ export class F5GuardrailFeature extends Feature {
       },
     });
 
+    await this.deployPodMonitor();
+
     this.log(`F5 guardrail webhook server deployed: ${serviceName}`, 'info');
+  }
+
+  async deployPodMonitor() {
+    if (this.dryRun) {
+      await this.applyYamlFile('pod-monitor.yaml');
+      return;
+    }
+    try {
+      const result = await KubernetesHelper.kubectl(
+        ['get', 'crd', 'podmonitors.monitoring.coreos.com'],
+        { ignoreError: true }
+      );
+      if (result.exitCode !== 0) {
+        this.log('PodMonitor CRD not found, skipping', 'info');
+        return;
+      }
+      await this.applyYamlFile('pod-monitor.yaml');
+      this.log('PodMonitor deployed for f5-guardrail metrics');
+    } catch (error) {
+      this.log(`Failed to deploy PodMonitor: ${error.message}`, 'warn');
+    }
   }
 
   /**
@@ -271,6 +316,7 @@ export class F5GuardrailFeature extends Feature {
     await this.deleteResource(POLICY_KIND[this.edition], 'f5-guardrail');
     await this.deleteResource('Deployment', serviceName);
     await this.deleteResource('Service', serviceName);
+    await this.deleteResource('PodMonitor', 'f5-guardrail-webhook-metrics');
     await this.deleteResource('ServiceAccount', 'f5-guardrail');
     await this.deleteResource('Secret', 'f5-aisec-secret');
   }

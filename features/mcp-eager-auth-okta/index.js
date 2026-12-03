@@ -139,6 +139,17 @@ export class McpEagerAuthOktaFeature extends Feature {
     };
   }
 
+  envVars() {
+    if (this.config.clientId) return [];
+    return [
+      {
+        name: 'OKTA_ISSUER_CLIENT_ID',
+        required: true,
+        description: 'Okta Native app (PKCE) client ID',
+      },
+    ];
+  }
+
   async deploy() {
     if (!this.oktaDomain) throw new Error('mcp-eager-auth-okta requires oktaDomain in config');
     // clientId is only needed to complete a real Okta login - the 401/discovery behavior

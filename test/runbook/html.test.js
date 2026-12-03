@@ -91,7 +91,11 @@ describe('HtmlRenderer', () => {
       '',
       'A description.',
       '',
-      '> **Setup:** `scale-deployment`: replicas=0',
+      '**Setup:**',
+      '',
+      '```bash',
+      'kubectl scale deployment mock-openai --replicas 0',
+      '```',
       '',
       '**Send:**',
       '',
@@ -99,9 +103,13 @@ describe('HtmlRenderer', () => {
       'curl -s -X POST "http://example" -d \'{"a":1}\'',
       '```',
       '',
-      '**Expect:** status=success',
+      '**Expect:** `status=success`',
       '',
-      '> **Teardown:** `scale-deployment`: replicas=1',
+      '**Teardown:**',
+      '',
+      '```bash',
+      'kubectl scale deployment mock-openai --replicas 1',
+      '```',
       '',
     ].join('\n');
     const html = new HtmlRenderer().render(md, { title: 'T', usecases: [] });
@@ -130,6 +138,30 @@ describe('HtmlRenderer', () => {
     expect(html.indexOf('Setup:')).toBeGreaterThan(metaIdx);
     expect(html.indexOf('Setup:')).toBeLessThan(requestIdx);
     expect(html.indexOf('Teardown:')).toBeGreaterThan(expectIdx);
+  });
+
+  test('render() keeps the section separator out of the last test case', () => {
+    const md = [
+      '# T',
+      '',
+      '## Lab 1: Something',
+      '',
+      '### Test It',
+      '',
+      '#### Last Test',
+      '',
+      '**Expect:** `status=error`',
+      '',
+      '---',
+      '',
+      '## Cleanup',
+      '',
+      'Tear it down.',
+    ].join('\n');
+    const html = new HtmlRenderer().render(md, { title: 'T', usecases: [] });
+    expect(html).not.toContain('<hr>');
+    expect(html).not.toContain('@@');
+    expect(html).toMatch(/status=error<\/code><\/p>\n<\/div>\n<\/div>/);
   });
 
   test('render() with no Test It section emits no test-case markup', () => {

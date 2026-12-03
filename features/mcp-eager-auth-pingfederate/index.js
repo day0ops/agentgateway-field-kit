@@ -143,6 +143,17 @@ export class McpEagerAuthPingFederateFeature extends Feature {
     };
   }
 
+  envVars() {
+    if (this.config.clientId) return [];
+    return [
+      {
+        name: 'PINGFEDERATE_ISSUER_CLIENT_ID',
+        required: true,
+        description: 'PingFederate public (PKCE) client ID',
+      },
+    ];
+  }
+
   async deploy() {
     if (!this.issuer) throw new Error('mcp-eager-auth-pingfederate requires issuer in config');
     if (!this.jwksPath) throw new Error('mcp-eager-auth-pingfederate requires jwksPath in config');
