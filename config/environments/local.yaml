@@ -18,20 +18,20 @@ spec:
 
   addons:
     cert-manager:
-      version: 1.21.2
+      version: 1.21.3
     external-dns:
-      version: 1.23.0
+      version: 1.24.0
     telemetry:
       kube-prom-stack:
-        version: 91.5.0
+        version: 94.4.1
       loki:
-        version: 7.3.0
+        version: 7.7.0
       tempo:
         version: 1.61.3
       alloy:
-        version: 1.13.0
+        version: 1.16.0
       otel:
-        version: 0.175.1
+        version: 0.184.1
 
   # Custom demo images, built and pushed to this GAR repo. Each value is a full
   # repo:tag reference - bump the tag here to roll every usecase forward at once.

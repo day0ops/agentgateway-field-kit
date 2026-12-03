@@ -1,7 +1,7 @@
 import { Feature } from '../../src/lib/feature.js';
 import { KubernetesHelper, CommandRunner } from '../../src/lib/common.js';
 
-const EXTERNAL_DNS_VERSION = '1.23.0';
+const EXTERNAL_DNS_VERSION = '1.24.0';
 
 /**
  * external-dns Addon

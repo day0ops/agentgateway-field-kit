@@ -17,7 +17,7 @@ export function envVarsFor(cfg) {
 export function envExportsFor(cfg) {
   const c = cfg || {};
   const exports = [
-    { key: 'CERT_MANAGER_VERSION', value: 'v1.21.2', group: 'versions' },
+    { key: 'CERT_MANAGER_VERSION', value: 'v1.21.3', group: 'versions' },
     { key: 'CERT_MANAGER_NAMESPACE', value: 'cert-manager', group: 'settings' },
   ];
   if (c.letsencrypt?.enabled) {
