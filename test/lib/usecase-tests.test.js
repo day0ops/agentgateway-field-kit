@@ -1,6 +1,7 @@
-import { test, expect, describe, beforeAll, afterAll } from 'bun:test';
+import { test, expect, describe, beforeAll, afterAll, spyOn } from 'bun:test';
 import { createServer } from 'http';
 import { UseCaseTestRunner } from '../../src/lib/usecase-tests.js';
+import { KubernetesHelper } from '../../src/lib/common.js';
 
 function startEchoServer() {
   return new Promise(resolve => {
@@ -401,6 +402,44 @@ describe('UseCaseTestRunner.registerClient', () => {
       ).rejects.toThrow(/no client_id in response/);
     } finally {
       server.close();
+    }
+  });
+});
+
+describe('UseCaseTestRunner patch-resource action', () => {
+  const spinner = { setText() {}, spinner: { text: '' } };
+
+  test('runs kubectl patch with a JSON merge patch in the gateway namespace', async () => {
+    const kubectl = spyOn(KubernetesHelper, 'kubectl').mockResolvedValue({ exitCode: 0 });
+    try {
+      await UseCaseTestRunner.executeTestSteps(
+        {
+          steps: [
+            {
+              action: 'patch-resource',
+              kind: 'Service',
+              name: 'webhook',
+              patch: { spec: { selector: { app: 'nowhere' } } },
+            },
+          ],
+        },
+        'test',
+        { namespace: 'agentgateway-system' },
+        spinner
+      );
+      expect(kubectl).toHaveBeenCalledWith([
+        'patch',
+        'Service',
+        'webhook',
+        '-n',
+        'agentgateway-system',
+        '--type',
+        'merge',
+        '-p',
+        '{"spec":{"selector":{"app":"nowhere"}}}',
+      ]);
+    } finally {
+      kubectl.mockRestore();
     }
   });
 });

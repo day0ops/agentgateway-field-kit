@@ -811,6 +811,23 @@ export class UseCaseTestRunner {
           break;
         }
 
+        case 'patch-resource': {
+          const ns = step.namespace || gatewayNamespace;
+          spinner.setText(`Patching ${step.kind} ${ns}/${step.name}...`);
+          await KubernetesHelper.kubectl([
+            'patch',
+            step.kind,
+            step.name,
+            '-n',
+            ns,
+            '--type',
+            step.patchType || 'merge',
+            '-p',
+            JSON.stringify(step.patch),
+          ]);
+          break;
+        }
+
         case 'set-budget-usage': {
           const entityType = step.entityType || 'provider';
           const name = step.name || 'openai';
