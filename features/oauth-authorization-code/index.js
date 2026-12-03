@@ -229,9 +229,10 @@ export class OAuthAuthorizationCodeFeature extends Feature {
   }
 
   async deployOAuthSecret() {
+    // An env-sourced secret is masked in dry run even when set, so it never lands in output.
     const clientSecret =
-      this.dryRun && !this.clientSecret
-        ? '<set clientSecret or KEYCLOAK_SECRET>'
+      this.dryRun && !this.config.clientSecret
+        ? `<set ${this.clientSecretEnvVar}>`
         : this.clientSecret;
 
     const secret = {
