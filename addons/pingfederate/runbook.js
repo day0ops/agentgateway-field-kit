@@ -63,7 +63,7 @@ export async function generate(_subIndex, profileAddonConfig) {
   lines.push('#### Bootstrap license agreement, Access Token Manager, and OAuth Client');
   lines.push('');
   lines.push(
-    'No persistent storage backs this deployment, so every Admin-API-driven setting here is wiped on any pod restart - this bootstrap re-applies in full on every deploy rather than once. The admin Service is ClusterIP-only, so it runs over a port-forward. See addons/pingfederate/index.js for the full Admin API logic (the Access Token Manager uses a live plugin-descriptor lookup rather than a hardcoded payload, since ATM configuration is plugin-defined, and uses the centralized signing key rather than a per-ATM certificate - the latter certificate-selection field never accepted a newly generated key in testing).'
+    'No persistent storage backs this deployment, so every Admin-API-driven setting here is wiped on any pod restart - this bootstrap re-applies in full on every deploy rather than once. The admin Service is ClusterIP-only, so it runs over a port-forward. See `addons/pingfederate/index.js` for the full Admin API logic (the Access Token Manager uses a live plugin-descriptor lookup rather than a hardcoded payload, since ATM configuration is plugin-defined, and uses the centralized signing key rather than a per-ATM certificate - the latter certificate-selection field never accepted a newly generated key in testing).'
   );
   lines.push('');
   lines.push('```bash');

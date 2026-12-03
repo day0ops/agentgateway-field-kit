@@ -248,7 +248,7 @@ export const InstallAdapter = {
     sections.push('```');
     sections.push('');
     sections.push(
-      'If no external address is assigned yet (bare/local clusters), port-forward instead - AGW_GATEWAY_HOST/AGW_GATEWAY_URL above already default to localhost:'
+      'If no external address is assigned yet (bare/local clusters), port-forward instead - `AGW_GATEWAY_HOST`/`AGW_GATEWAY_URL` above already default to `localhost`:'
     );
     sections.push('');
     sections.push('```bash');
@@ -330,7 +330,7 @@ export const InstallAdapter = {
         );
         sections.push('```');
         sections.push('');
-        sections.push('Then open http://localhost:8081.');
+        sections.push('Then open `http://localhost:8081`.');
       }
     }
 

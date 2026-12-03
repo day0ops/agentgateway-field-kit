@@ -3,6 +3,7 @@ import { readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { PROJECT_ROOT } from '../paths.js';
+import { codifyProse } from './codify.js';
 
 export const FeatureAdapter = {
   /**
@@ -49,7 +50,7 @@ function _renderFromSidecar(lines, sidecarContent) {
   // Narrative = everything before first ##
   const narrativeMatch = sidecarContent.match(/^([\s\S]*?)(?=\n##|\s*$)/);
   if (narrativeMatch && narrativeMatch[1].trim()) {
-    lines.push(narrativeMatch[1].trim());
+    lines.push(codifyProse(narrativeMatch[1].trim()));
     lines.push('');
   }
 
@@ -74,7 +75,7 @@ async function _renderFromDryRun(lines, name, featureDir, projectRoot) {
   // Extract description from JSDoc in index.js
   const description = await _extractJsDocDescription(join(featureDir, 'index.js'));
   if (description) {
-    lines.push(description);
+    lines.push(codifyProse(description));
     lines.push('');
   }
 

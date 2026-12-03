@@ -254,13 +254,13 @@ describe('UseCaseAdapter', () => {
     expect(section).toContain(
       '-d \'{"messages":[{"role":"user","content":"What is your favorite poem?"}]}\''
     );
-    expect(section).toContain('**Expect:** status=success');
+    expect(section).toContain('**Expect:** `status=success`');
     expect(section).toContain('#### Mask Personal Data');
     expect(section).toContain(
-      '**Expect:** status=success, notContains=["S1234567A","andy.tan@mail.com","8123 4567"]'
+      '**Expect:** `status=success`, `notContains=["S1234567A","andy.tan@mail.com","8123 4567"]`'
     );
     expect(section).toContain('#### Block Prompt Injection');
-    expect(section).toContain('**Expect:** status=blocked, reason="F5 AI Guardrails"');
+    expect(section).toContain('**Expect:** `status=blocked`, `reason="F5 AI Guardrails"`');
   });
 
   test('generate(timeouts-and-retries) renders setup/teardown steps in Test It', async () => {
@@ -270,8 +270,8 @@ describe('UseCaseAdapter', () => {
       deployedProviders: [],
     });
     expect(section).toContain('### Test It');
-    expect(section).toContain('**Setup:** `scale-deployment`: name=mock-openai, replicas=0');
-    expect(section).toContain('**Teardown:** `scale-deployment`: name=mock-openai, replicas=1');
+    expect(section).toContain('**Setup:** `scale-deployment`: `name=mock-openai`, `replicas=0`');
+    expect(section).toContain('**Teardown:** `scale-deployment`: `name=mock-openai`, `replicas=1`');
   });
 
   test('curl rendering: headers forward, GET omits body/Content-Type, embedded quotes are shell-escaped', async () => {

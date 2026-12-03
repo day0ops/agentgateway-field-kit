@@ -6,6 +6,7 @@ import { PROJECT_ROOT } from '../paths.js';
 import { UseCaseManager } from '../usecase.js';
 import { EnvironmentManager } from '../environment.js';
 import { UseCaseTestRunner } from '../usecase-tests.js';
+import { codifyProse, inlineCode } from './codify.js';
 
 export const UseCaseAdapter = {
   /**
@@ -35,7 +36,7 @@ export const UseCaseAdapter = {
 
     // Description
     if (metadata.description) {
-      lines.push(metadata.description.trim());
+      lines.push(codifyProse(metadata.description.trim()));
       lines.push('');
     }
 
@@ -56,7 +57,7 @@ export const UseCaseAdapter = {
       lines.push('');
 
       if (step.description) {
-        lines.push(step.description.trim());
+        lines.push(codifyProse(step.description.trim()));
         lines.push('');
       }
 
@@ -205,7 +206,7 @@ function _renderTestsSection(tests) {
     lines.push(`#### ${_formatTitle(test.name || 'test')}`);
     lines.push('');
     if (test.description) {
-      lines.push(test.description.trim());
+      lines.push(codifyProse(test.description.trim()));
       lines.push('');
     }
     if (test.setup?.length > 0) {
@@ -246,6 +247,9 @@ function _renderStepBlock(step) {
   }
   if (step.action === 'verify') {
     return [`**Expect:** ${_describeExpect(step.expect || {})}`, ''];
+  }
+  if (step.action === 'note' && step.text) {
+    return [`- **Note:** ${codifyProse(step.text.trim())}`, ''];
   }
   return [`- ${_describeTestStep(step)}`, ''];
 }
@@ -311,19 +315,21 @@ function _shellQuote(value) {
 
 /**
  * Describe one setup/teardown/fallback test step in prose as a generic
- * `action`: key=value list, so no step type is silently dropped.
+ * `action`: `key=value` list, so no step type is silently dropped.
  * @param {object} step
  * @returns {string}
  */
 function _describeTestStep(step) {
   const fields = Object.entries(step)
     .filter(([key]) => key !== 'action')
-    .map(([key, value]) => `${key}=${typeof value === 'object' ? JSON.stringify(value) : value}`)
+    .map(([key, value]) =>
+      inlineCode(`${key}=${typeof value === 'object' ? JSON.stringify(value) : value}`)
+    )
     .join(', ');
-  return fields ? `\`${step.action}\`: ${fields}` : `\`${step.action}\``;
+  return fields ? `${inlineCode(step.action)}: ${fields}` : inlineCode(step.action);
 }
 
-/** Describe a verify step's expect block as a compact key=value list. */
+/** Describe a verify step's expect block as a compact `key=value` list. */
 function _describeExpect(expect) {
   const parts = [];
   if (expect.status !== undefined) parts.push(`status=${expect.status}`);
@@ -335,5 +341,5 @@ function _describeExpect(expect) {
   if (expect.connectionError) parts.push('connectionError=true');
   if (expect.mcpResult) parts.push(`mcpResult=${JSON.stringify(expect.mcpResult)}`);
   if (expect.headers) parts.push(`headers=${JSON.stringify(expect.headers)}`);
-  return parts.join(', ') || '(no assertions)';
+  return parts.map(inlineCode).join(', ') || '(no assertions)';
 }
