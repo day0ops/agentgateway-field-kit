@@ -111,17 +111,20 @@ spec:
             notContains: ['4111 1111 1111 1111', '4111111111111111']
 
     - name: fail-closed-webhook-unavailable
-      description: With the webhook unreachable (scaled to 0 replicas), failureMode:FailClosed rejects traffic instead of letting it through unscanned. Flip the feature config to failureMode:FailOpen and rerun to see the opposite - the request succeeds unscanned.
+      description: With the webhook unreachable (its Service pointed at no pods), failureMode:FailClosed rejects traffic instead of letting it through unscanned. Flip the feature config to failureMode:FailOpen and rerun to see the opposite - the request succeeds unscanned.
+      # Detaches the Service instead of scaling to 0, so the adapter pod and its metrics survive.
       setup:
-        - action: scale-deployment
+        - action: patch-resource
+          kind: Service
           name: f5-guardrail-webhook
-          replicas: 0
+          patch: { spec: { selector: { app: f5-guardrail-webhook-unavailable } } }
         - action: wait
           duration: 3000
       teardown:
-        - action: scale-deployment
+        - action: patch-resource
+          kind: Service
           name: f5-guardrail-webhook
-          replicas: 1
+          patch: { spec: { selector: { app: f5-guardrail-webhook } } }
       steps:
         - action: send-request
           endpoint: /openai
