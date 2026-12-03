@@ -207,7 +207,7 @@
         "type": "loki",
         "uid": "loki"
       },
-      "description": "Requests denied by a budget or rate-limit policy. See the Budget Enforcement row below for detail.",
+      "description": "Requests denied by a budget or rate-limit policy. See the Budget Enforcement row of the Agent Gateway Cost Control dashboard for detail.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -441,7 +441,7 @@
       },
       "id": 5012,
       "options": {
-        "content": "**Populated by any guardrail integration** - the built-in prompt-guards policy, `guardrail-webhook` (Opik), `f5-guardrail`, or a Bedrock guardrail - since they all report through the same guardrail-check instrumentation. A vendor swap never requires a new panel. This row does **not** cover MCP guardrails - see the row below.",
+        "content": "**Populated by any guardrail integration** - the built-in prompt-guards policy, `guardrail-webhook` (Opik), `f5-guardrail`, or a Bedrock guardrail - since they all report through the same guardrail-check instrumentation. A vendor swap never requires a new panel. This row does **not** cover MCP guardrails.",
         "mode": "markdown"
       },
       "title": "",
@@ -1151,62 +1151,6 @@
           }
         }
       ]
-    },
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 64
-      },
-      "id": 5018,
-      "panels": [],
-      "title": "Budget Enforcement (cross-reference)",
-      "type": "row"
-    },
-    {
-      "gridPos": {
-        "h": 3,
-        "w": 24,
-        "x": 0,
-        "y": 65
-      },
-      "id": 5019,
-      "options": {
-        "content": "Budget/spend denials (Block vs Audit, by budget) already have their own dashboard: see the **Budget Enforcement** row of the **Agent Gateway Cost Control** dashboard. Not duplicated here to avoid two sources of truth for the same underlying data.",
-        "mode": "markdown"
-      },
-      "title": "",
-      "type": "text"
-    },
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 68
-      },
-      "id": 5020,
-      "panels": [],
-      "title": "MCP Guardrails",
-      "type": "row"
-    },
-    {
-      "gridPos": {
-        "h": 4,
-        "w": 24,
-        "x": 0,
-        "y": 69
-      },
-      "id": 5021,
-      "options": {
-        "content": "**Tool deny-listing, tool-description sanitization, and PII masking on MCP tool calls are enforced today** - see the `extmcp-tool-deny`, `extmcp-tool-poisoning`, and `extmcp-pii-masking` usecases (also packaged as the `mcp-guardrails` walkthrough). Each guardrail decision is made by the ext-mcp-guardrail processor, and each processor call already appears as a trace span (method and target, but not yet the decision itself). **Per-decision audit panels will land here once the processor emits a structured decision log** alongside its existing enforcement - that is a small follow-up to the processor itself, not a gap in agentgateway.",
-        "mode": "markdown"
-      },
-      "title": "",
-      "type": "text"
     }
   ],
   "refresh": "30s",

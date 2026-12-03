@@ -7,11 +7,12 @@ const dashboard = JSON.parse(
 const rowIndex = title => dashboard.panels.findIndex(p => p.type === 'row' && p.title === title);
 
 describe('security audit dashboard, Third-party Guardrails row', () => {
-  test('row sits at y 40 and pushes Budget Enforcement to y 64', () => {
+  test('row sits at y 40 as the last row', () => {
     const row = dashboard.panels[rowIndex('Third-party Guardrails')];
     expect(row).toBeDefined();
     expect(row.gridPos.y).toBe(40);
-    expect(dashboard.panels[rowIndex('Budget Enforcement (cross-reference)')].gridPos.y).toBe(64);
+    const rows = dashboard.panels.filter(p => p.type === 'row');
+    expect(rows.at(-1)).toBe(row);
   });
 
   test('guardrail_provider variable is defined', () => {
@@ -24,9 +25,8 @@ describe('security audit dashboard, Third-party Guardrails row', () => {
 
   test('new row queries are vendor-neutral and filtered by provider', () => {
     const start = rowIndex('Third-party Guardrails');
-    const end = rowIndex('Budget Enforcement (cross-reference)');
     const exprs = dashboard.panels
-      .slice(start + 1, end)
+      .slice(start + 1)
       .flatMap(p => (p.targets || []).map(t => t.expr));
     expect(exprs.length).toBeGreaterThan(0);
     for (const expr of exprs) {
