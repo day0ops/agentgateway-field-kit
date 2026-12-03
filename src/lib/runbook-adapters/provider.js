@@ -1,28 +1,6 @@
 import { join } from 'path';
 import { PROJECT_ROOT } from '../paths.js';
 
-const PROVIDER_ENV_VARS = {
-  openai: [{ name: 'OPENAI_API_KEY', required: true, description: 'OpenAI API key' }],
-  anthropic: [{ name: 'ANTHROPIC_API_KEY', required: true, description: 'Anthropic API key' }],
-  bedrock: [
-    { name: 'AWS_ACCESS_KEY_ID', required: true, description: 'AWS access key ID' },
-    { name: 'AWS_SECRET_ACCESS_KEY', required: true, description: 'AWS secret access key' },
-  ],
-  'vertex-ai': [
-    {
-      name: 'GOOGLE_APPLICATION_CREDENTIALS',
-      required: true,
-      description: 'Path to GCP service account JSON',
-    },
-    { name: 'GCP_PROJECT', required: true, description: 'GCP project ID' },
-    { name: 'GCP_LOCATION', required: false, description: 'GCP region (default: us-central1)' },
-  ],
-  azure: [
-    { name: 'AZURE_OPENAI_API_KEY', required: true, description: 'Azure OpenAI API key' },
-    { name: 'AZURE_OPENAI_ENDPOINT', required: true, description: 'Azure OpenAI endpoint URL' },
-  ],
-};
-
 const PROVIDER_CONFIGS = {
   openai: { providerName: 'openai', pathPrefix: '/openai', model: 'gpt-4o-mini' },
   anthropic: {
@@ -32,33 +10,31 @@ const PROVIDER_CONFIGS = {
   },
   bedrock: { providerName: 'bedrock', pathPrefix: '/bedrock', region: 'us-east-1' },
   'vertex-ai': { providerName: 'vertex-ai', pathPrefix: '/vertex-ai' },
-  azure: { providerName: 'azure', pathPrefix: '/azure' },
+  azure: { providerName: 'azure-openai', pathPrefix: '/azure', model: 'gpt-4o-mini' },
 };
 
 export const ProviderAdapter = {
   /**
-   * Return env vars required for the selected providers.
-   * @param {string[]} providerNames
+   * Env vars the selected providers read, as declared by the providers feature.
+   * @param {string[]} providerNames - Runbook picker provider names
+   * @param {string} [projectRoot]
+   * @returns {Promise<Array<{name: string, required: boolean, description: string}>>}
    */
-  envVarsFor(providerNames) {
-    const seen = new Set();
-    const result = [];
-    for (const name of providerNames) {
-      const vars = PROVIDER_ENV_VARS[name] || [];
-      for (const v of vars) {
-        if (!seen.has(v.name)) {
-          seen.add(v.name);
-          result.push(v);
-        }
+  async envVarsFor(providerNames, projectRoot = PROJECT_ROOT) {
+    const knownProviders = providerNames.filter(name => PROVIDER_CONFIGS[name]);
+    if (knownProviders.length === 0) return [];
+    const { FeatureManager } = await import(join(projectRoot, 'features/index.js'));
+    const byName = new Map();
+    for (const name of knownProviders) {
+      for (const v of FeatureManager.envVars('providers', _featureConfig(name))) {
+        if (!byName.has(v.name)) byName.set(v.name, v);
       }
     }
-    return result;
+    return [...byName.values()];
   },
 
   /**
    * Generate the Providers lab section using dryRun mode.
-   * Temporarily sets env vars to placeholder values during dryRun so no
-   * real credentials appear in the output.
    * @param {string[]} providerNames
    * @param {number} labNum
    * @param {string} [projectRoot]
@@ -73,15 +49,13 @@ export const ProviderAdapter = {
     );
 
     for (const providerName of providerNames) {
-      const config = PROVIDER_CONFIGS[providerName];
-      if (!config) continue;
+      if (!PROVIDER_CONFIGS[providerName]) continue;
 
       lines.push('');
       lines.push(`### Deploy ${_titleCase(providerName)}`);
       lines.push('');
 
-      // Run dryRun with placeholder env vars to generate YAML without real credentials
-      const yamlDocs = await _dryRunProvider(providerName, config, projectRoot);
+      const yamlDocs = await _dryRunProvider(providerName, projectRoot);
 
       if (yamlDocs.length > 0) {
         lines.push('Apply the following manifests:');
@@ -104,28 +78,29 @@ export const ProviderAdapter = {
   },
 };
 
-async function _dryRunProvider(providerName, providerConfig, projectRoot) {
-  // Save and override env vars with placeholders so dryRun YAML is clean
-  const envOverrides = {};
-  for (const v of PROVIDER_ENV_VARS[providerName] || []) {
-    envOverrides[v.name] = process.env[v.name];
-    if (!process.env[v.name]) {
-      process.env[v.name] = `<${v.name}>`;
-    }
-  }
+/** providers feature config for one runbook picker provider. */
+function _featureConfig(providerName) {
+  return { providers: [{ name: providerName, ...PROVIDER_CONFIGS[providerName] }] };
+}
 
+async function _dryRunProvider(providerName, projectRoot) {
+  const config = _featureConfig(providerName);
   let yamls = [];
+  // Placeholders for unset env vars satisfy fallbacks that throw even in dryRun
+  // (e.g. vertex-ai's GCP_PROJECT); secret values are already masked by dryRun itself.
+  const envOverrides = {};
   try {
     const { FeatureManager } = await import(join(projectRoot, 'features/index.js'));
-    yamls = await FeatureManager.deploy(
-      'providers',
-      { providers: [{ name: providerName, ...providerConfig }] },
-      { dryRun: true }
-    );
+    for (const v of FeatureManager.envVars('providers', config)) {
+      envOverrides[v.name] = process.env[v.name];
+      if (!process.env[v.name]) {
+        process.env[v.name] = `<${v.name}>`;
+      }
+    }
+    yamls = await FeatureManager.deploy('providers', config, { dryRun: true });
   } catch (_err) {
     // dryRun failures are non-fatal — fall back to empty
   } finally {
-    // Restore env vars
     for (const [k, v] of Object.entries(envOverrides)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;

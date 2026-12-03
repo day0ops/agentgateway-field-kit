@@ -209,7 +209,7 @@ export class RunbookBuilder {
 
     // ── Lab 1: Providers ────────────────────────────────────────────────────
     if (providers.length > 0) {
-      ProviderAdapter.envVarsFor(providers).forEach(addEnvVar);
+      (await ProviderAdapter.envVarsFor(providers, projectRoot)).forEach(addEnvVar);
       labSections.push(await ProviderAdapter.generate(providers, labNum, projectRoot));
       labNum++;
     }

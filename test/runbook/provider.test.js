@@ -28,21 +28,31 @@ afterAll(() => {
 });
 
 describe('ProviderAdapter', () => {
-  test('envVarsFor([openai]) returns OPENAI_API_KEY as required', () => {
-    const vars = ProviderAdapter.envVarsFor(['openai']);
+  test('envVarsFor([openai]) returns OPENAI_API_KEY as required', async () => {
+    const vars = await ProviderAdapter.envVarsFor(['openai']);
     const k = vars.find(v => v.name === 'OPENAI_API_KEY');
     expect(k).toBeDefined();
     expect(k.required).toBe(true);
   });
 
-  test('envVarsFor([bedrock]) returns AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY', () => {
-    const vars = ProviderAdapter.envVarsFor(['bedrock']);
-    expect(vars.find(v => v.name === 'AWS_ACCESS_KEY_ID')).toBeDefined();
-    expect(vars.find(v => v.name === 'AWS_SECRET_ACCESS_KEY')).toBeDefined();
+  test('envVarsFor([bedrock]) returns AWS_BEDROCK_API_KEY, matching the default API-key auth', async () => {
+    const vars = await ProviderAdapter.envVarsFor(['bedrock']);
+    expect(vars.map(v => v.name)).toEqual(['AWS_BEDROCK_API_KEY']);
   });
 
-  test('envVarsFor([vertex-ai]) returns GCP vars', () => {
-    const vars = ProviderAdapter.envVarsFor(['vertex-ai']);
+  test('envVarsFor([azure]) returns the Azure OpenAI key and endpoint', async () => {
+    const vars = await ProviderAdapter.envVarsFor(['azure']);
+    expect(vars.map(v => v.name)).toEqual(['AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT']);
+  });
+
+  test('generate([azure]) renders an Azure OpenAI backend keyed by AZURE_OPENAI_API_KEY', async () => {
+    const section = await ProviderAdapter.generate(['azure'], 1);
+    expect(section).toContain('azureopenai:');
+    expect(section).not.toContain('AZURE_API_KEY');
+  });
+
+  test('envVarsFor([vertex-ai]) returns GCP vars', async () => {
+    const vars = await ProviderAdapter.envVarsFor(['vertex-ai']);
     expect(vars.find(v => v.name === 'GCP_PROJECT')).toBeDefined();
     expect(vars.find(v => v.name === 'GOOGLE_APPLICATION_CREDENTIALS')).toBeDefined();
   });
@@ -62,17 +72,16 @@ describe('ProviderAdapter', () => {
     expect(section.toLowerCase()).toContain('deploy once');
   });
 
-  test('envVarsFor deduplicates across multiple providers', () => {
-    // openai and bedrock share no vars — just verify count is correct
-    const vars = ProviderAdapter.envVarsFor(['openai', 'bedrock']);
+  test('envVarsFor deduplicates across multiple providers', async () => {
+    const vars = await ProviderAdapter.envVarsFor(['openai', 'bedrock', 'openai']);
     const names = vars.map(v => v.name);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toContain('OPENAI_API_KEY');
-    expect(names).toContain('AWS_ACCESS_KEY_ID');
+    expect(names).toContain('AWS_BEDROCK_API_KEY');
   });
 
-  test('envVarsFor([]) returns empty array', () => {
-    expect(ProviderAdapter.envVarsFor([])).toEqual([]);
+  test('envVarsFor([]) returns empty array', async () => {
+    expect(await ProviderAdapter.envVarsFor([])).toEqual([]);
   });
 
   test('generate([], 0) returns just the heading and note', async () => {
