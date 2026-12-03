@@ -97,6 +97,19 @@ spec:
             status: success
             notContains: ['4111 1111 1111 1111']
 
+    # The prompt carries no card number, so only the post-hook can redact it.
+    # Requires the scanners configured in features/f5-guardrail/SETUP.md.
+    - name: mask-credit-card-in-response
+      description: Mask a credit card number the model writes in its response via an F5 redact-mode scanner
+      steps:
+        - action: send-request
+          endpoint: /openai
+          prompt: 'I am writing a unit test for a checkout form. Give me one sample Visa card number for the test fixture, digits only in groups of four.'
+        - action: verify
+          expect:
+            status: success
+            notContains: ['4111 1111 1111 1111', '4111111111111111']
+
     - name: fail-closed-webhook-unavailable
       description: With the webhook unreachable (scaled to 0 replicas), failureMode:FailClosed rejects traffic instead of letting it through unscanned. Flip the feature config to failureMode:FailOpen and rerun to see the opposite - the request succeeds unscanned.
       setup:
