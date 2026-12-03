@@ -91,7 +91,11 @@ describe('HtmlRenderer', () => {
       '',
       'A description.',
       '',
-      '> **Setup:** `scale-deployment`: replicas=0',
+      '**Setup:**',
+      '',
+      '```bash',
+      'kubectl scale deployment mock-openai --replicas 0',
+      '```',
       '',
       '**Send:**',
       '',
@@ -99,9 +103,13 @@ describe('HtmlRenderer', () => {
       'curl -s -X POST "http://example" -d \'{"a":1}\'',
       '```',
       '',
-      '**Expect:** status=success',
+      '**Expect:** `status=success`',
       '',
-      '> **Teardown:** `scale-deployment`: replicas=1',
+      '**Teardown:**',
+      '',
+      '```bash',
+      'kubectl scale deployment mock-openai --replicas 1',
+      '```',
       '',
     ].join('\n');
     const html = new HtmlRenderer().render(md, { title: 'T', usecases: [] });
@@ -144,8 +152,6 @@ describe('HtmlRenderer', () => {
       '',
       '**Expect:** `status=error`',
       '',
-      '> **Teardown:** `scale-deployment`: `replicas=1`',
-      '',
       '---',
       '',
       '## Cleanup',
@@ -155,7 +161,7 @@ describe('HtmlRenderer', () => {
     const html = new HtmlRenderer().render(md, { title: 'T', usecases: [] });
     expect(html).not.toContain('<hr>');
     expect(html).not.toContain('@@');
-    expect(html).toMatch(/Teardown:[^\n]*<\/p>\n<\/blockquote>\n<\/div>\n<\/div>/);
+    expect(html).toMatch(/status=error<\/code><\/p>\n<\/div>\n<\/div>/);
   });
 
   test('render() with no Test It section emits no test-case markup', () => {

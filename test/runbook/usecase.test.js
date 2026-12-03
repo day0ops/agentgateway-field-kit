@@ -263,15 +263,52 @@ describe('UseCaseAdapter', () => {
     expect(section).toContain('**Expect:** `status=blocked`, `reason="F5 AI Guardrails"`');
   });
 
-  test('generate(timeouts-and-retries) renders setup/teardown steps in Test It', async () => {
+  test('generate(timeouts-and-retries) renders setup/teardown as runnable commands', async () => {
     const section = await UseCaseAdapter.generate({
       name: 'timeouts-and-retries',
       labNum: 1,
       deployedProviders: [],
     });
     expect(section).toContain('### Test It');
-    expect(section).toContain('**Setup:** `scale-deployment`: `name=mock-openai`, `replicas=0`');
-    expect(section).toContain('**Teardown:** `scale-deployment`: `name=mock-openai`, `replicas=1`');
+    expect(section).toContain(
+      '**Setup:**\n\n```bash\n# Scale the mock-openai deployment to 0 replicas\nkubectl scale deployment mock-openai -n ${AGW_NAMESPACE} --replicas 0'
+    );
+    expect(section).toContain(
+      '**Teardown:**\n\n```bash\n# Scale the mock-openai deployment to 1 replica\nkubectl scale deployment mock-openai -n ${AGW_NAMESPACE} --replicas 1'
+    );
+  });
+
+  test('generate(f5-guardrail) renders patch-resource and wait as kubectl and sleep', async () => {
+    const section = await UseCaseAdapter.generate({
+      name: 'f5-guardrail',
+      labNum: 1,
+      deployedProviders: [],
+    });
+    expect(section).toContain(
+      'kubectl patch service f5-guardrail-webhook -n ${AGW_NAMESPACE} --type merge \\\n  -p \'{"spec":{"selector":{"app":"f5-guardrail-webhook-unavailable"}}}\''
+    );
+    expect(section).toContain('# Wait 3s for the change to take effect\nsleep 3');
+    expect(section).toContain(
+      '# Take the webhook offline by pointing its Service at no pods\nkubectl patch service'
+    );
+    expect(section).not.toContain('summary=');
+  });
+
+  test('generate(daily-quota) renders budget steps against the quota-management API', async () => {
+    const section = await UseCaseAdapter.generate({
+      name: 'daily-quota',
+      labNum: 1,
+      deployedProviders: [],
+    });
+    expect(section).toContain(
+      `psql -U budget -d budget_management -c "UPDATE budget_definitions SET current_usage_usd = 4.5 WHERE entity_type = 'provider' AND name = 'openai'"`
+    );
+    expect(section).toContain(
+      'kubectl port-forward -n agentgateway-system svc/quota-management 18080:8080 >/dev/null &'
+    );
+    expect(section).toContain(
+      'curl -s -X POST "http://localhost:18080/api/v1/budgets/$BUDGET_ID/reset"'
+    );
   });
 
   test('curl rendering: headers forward, GET omits body/Content-Type, embedded quotes are shell-escaped', async () => {

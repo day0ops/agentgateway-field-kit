@@ -192,8 +192,9 @@ function _formatTitle(name) {
 
 /**
  * Render a usecase's spec.tests array as readable, runnable prose: one
- * subsection per test, its setup/teardown as blockquotes and its steps as
- * real curl commands with the expected outcome called out. Used as the
+ * subsection per test, its setup/teardown as the kubectl/curl commands the
+ * runner would run and its steps as real curl commands with the expected
+ * outcome called out. Used as the
  * "Test It" fallback when no companion .md "## Running" section exists.
  * @param {Array<object>|undefined} tests
  * @returns {string|null}
@@ -210,15 +211,13 @@ function _renderTestsSection(tests) {
       lines.push('');
     }
     if (test.setup?.length > 0) {
-      lines.push(`> **Setup:** ${test.setup.map(_describeTestStep).join('; ')}`);
-      lines.push('');
+      lines.push('**Setup:**', '', ..._renderCommandBlock(test.setup));
     }
     for (const step of test.steps || []) {
       lines.push(..._renderStepBlock(step));
     }
     if (test.teardown?.length > 0) {
-      lines.push(`> **Teardown:** ${test.teardown.map(_describeTestStep).join('; ')}`);
-      lines.push('');
+      lines.push('**Teardown:**', '', ..._renderCommandBlock(test.teardown));
     }
   }
   return lines.join('\n');
@@ -227,9 +226,10 @@ function _renderTestsSection(tests) {
 /**
  * Render one test step as markdown lines: send-request becomes a runnable
  * curl command against ${AGW_GATEWAY_URL} (set up in Lab 0's gateway access
- * instructions), verify becomes a one-line "Expect:" summary, and every
- * other action (scale-deployment, set-budget, get-token, ...) falls back to
- * the same generic key=value description used for setup/teardown.
+ * instructions), verify becomes a one-line "Expect:" summary, cluster-side
+ * actions (scale-deployment, wait, ...) become their shell commands, and
+ * every other action (get-token, ...) falls back to a generic key=value
+ * description.
  * @param {object} step
  * @returns {string[]}
  */
@@ -251,7 +251,135 @@ function _renderStepBlock(step) {
   if (step.action === 'note' && step.text) {
     return [`- **Note:** ${codifyProse(step.text.trim())}`, ''];
   }
+  if (_stepCommands(step)) return _renderCommandBlock([step]);
   return [`- ${_describeTestStep(step)}`, ''];
+}
+
+/**
+ * Render cluster-side test steps as one bash block, each preceded by a
+ * comment saying what it does: the step's optional `summary`, else a
+ * generic one. Steps with no shell equivalent stay in order as a comment
+ * carrying their generic description.
+ * @param {object[]} steps
+ * @returns {string[]}
+ */
+function _renderCommandBlock(steps) {
+  const lines = ['```bash'];
+  steps.forEach((step, i) => {
+    if (i > 0) lines.push('');
+    const cmd = _stepCommands(step);
+    if (cmd) lines.push(`# ${step.summary || cmd.comment}`, ...cmd.commands);
+    else lines.push(`# ${_describeTestStep(step).replaceAll('`', '')}`);
+  });
+  lines.push('```', '');
+  return lines;
+}
+
+/**
+ * The shell commands UseCaseTestRunner runs for a cluster-side step, with the
+ * same defaults, so a reader can reproduce it by hand. Namespaces that default
+ * to the gateway's own become ${AGW_NAMESPACE}. Null when there is no direct
+ * shell equivalent.
+ * @param {object} step
+ * @returns {{comment: string, commands: string[]}|null}
+ */
+function _stepCommands(step) {
+  const ns = step.namespace || '${AGW_NAMESPACE}';
+  const budgetEntity = `${step.entityType || 'provider'} ${step.name || 'openai'}`;
+  switch (step.action) {
+    case 'wait': {
+      const seconds = (step.duration || 1000) / 1000;
+      return {
+        comment: `Wait ${seconds}s for the change to take effect`,
+        commands: [`sleep ${seconds}`],
+      };
+    }
+    case 'scale-deployment': {
+      const replicas = step.replicas ?? 0;
+      return {
+        comment: `Scale the ${step.name} deployment to ${replicas} replica${replicas === 1 ? '' : 's'}`,
+        commands: [`kubectl scale deployment ${step.name} -n ${ns} --replicas ${replicas}`],
+      };
+    }
+    case 'patch-resource':
+      return {
+        comment: `Patch the ${step.name} ${step.kind}`,
+        commands: [
+          `kubectl patch ${step.kind.toLowerCase()} ${step.name} -n ${ns} --type ${step.patchType || 'merge'} \\`,
+          `  -p ${_shellQuote(JSON.stringify(step.patch))}`,
+        ],
+      };
+    case 'set-budget-usage': {
+      const entityType = step.entityType || 'provider';
+      const name = step.name || 'openai';
+      const usage = step.usage || 0;
+      const sql = `UPDATE budget_definitions SET current_usage_usd = ${usage} WHERE entity_type = '${entityType}' AND name = '${name}'`;
+      return {
+        comment: `Set the ${entityType} ${name} budget's current usage to $${usage}`,
+        commands: [
+          `kubectl exec -n ${step.namespace || 'agentgateway-system'} quota-management-postgres-0 -- \\`,
+          `  psql -U budget -d budget_management -c ${_doubleQuote(sql)}`,
+        ],
+      };
+    }
+    case 'reset-budget-usage':
+      return {
+        comment: `Reset the ${budgetEntity} budget's usage to $0`,
+        commands: _budgetApi(step, [
+          _budgetIdLookup(step),
+          `curl -s -X POST "${BUDGET_API}/$BUDGET_ID/reset"`,
+        ]),
+      };
+    case 'create-budget': {
+      const body = {
+        entity_type: step.entityType || 'provider',
+        name: step.name,
+        budget_amount_usd: step.amount || 10.0,
+        period: step.period || 'daily',
+        match_expression: step.matchExpression || 'true',
+        warning_threshold_pct: step.warningThresholdPct || 80,
+        description: step.description || `Budget for ${step.entityType || 'provider'}:${step.name}`,
+      };
+      return {
+        comment: `Create a $${body.budget_amount_usd} ${body.period} budget for ${body.entity_type} ${step.name}`,
+        commands: _budgetApi(step, [
+          `curl -s -X POST "${BUDGET_API}" -H 'Content-Type: application/json' \\`,
+          `  -d ${_shellQuote(JSON.stringify(body))}`,
+        ]),
+      };
+    }
+    case 'delete-budget':
+      return {
+        comment: `Delete the ${budgetEntity} budget`,
+        commands: _budgetApi(step, [
+          _budgetIdLookup(step),
+          `curl -s -X DELETE "${BUDGET_API}/$BUDGET_ID"`,
+        ]),
+      };
+    default:
+      return null;
+  }
+}
+
+const BUDGET_API_PORT = 18080;
+const BUDGET_API = `http://localhost:${BUDGET_API_PORT}/api/v1/budgets`;
+
+/** Wrap budget API calls in the port-forward the runner opens to the quota-management Service. */
+function _budgetApi(step, requests) {
+  const ns = step.namespace || 'agentgateway-system';
+  const service = step.service || 'quota-management';
+  return [
+    `kubectl port-forward -n ${ns} svc/${service} ${BUDGET_API_PORT}:${step.port || 8080} >/dev/null &`,
+    'PF_PID=$!; sleep 2',
+    ...requests,
+    'kill $PF_PID',
+  ];
+}
+
+/** Look up a budget's id by entity type and name, as the runner does before reset/delete. */
+function _budgetIdLookup(step) {
+  const filter = `.budgets[] | select(.entity_type == ${JSON.stringify(step.entityType || 'provider')} and .name == ${JSON.stringify(step.name || 'openai')}) | .id`;
+  return `BUDGET_ID=$(curl -s "${BUDGET_API}" | jq -r ${_shellQuote(filter)})`;
 }
 
 /**
@@ -313,6 +441,11 @@ function _shellQuote(value) {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
+/** Double-quote a shell word with nothing expanded, for SQL that already uses single quotes. */
+function _doubleQuote(value) {
+  return `"${value.replace(/[\\"$`]/g, '\\$&')}"`;
+}
+
 /**
  * Describe one setup/teardown/fallback test step in prose as a generic
  * `action`: `key=value` list, so no step type is silently dropped.
@@ -321,7 +454,7 @@ function _shellQuote(value) {
  */
 function _describeTestStep(step) {
   const fields = Object.entries(step)
-    .filter(([key]) => key !== 'action')
+    .filter(([key]) => key !== 'action' && key !== 'summary')
     .map(([key, value]) =>
       inlineCode(`${key}=${typeof value === 'object' ? JSON.stringify(value) : value}`)
     )

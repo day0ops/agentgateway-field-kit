@@ -127,6 +127,7 @@ spec:
       # Detaches the Service instead of scaling to 0, so the adapter pod and its metrics survive.
       setup:
         - action: patch-resource
+          summary: Take the webhook offline by pointing its Service at no pods
           kind: Service
           name: f5-guardrail-webhook
           patch: { spec: { selector: { app: f5-guardrail-webhook-unavailable } } }
@@ -134,6 +135,7 @@ spec:
           duration: 3000
       teardown:
         - action: patch-resource
+          summary: Bring the webhook back by pointing its Service at its pods again
           kind: Service
           name: f5-guardrail-webhook
           patch: { spec: { selector: { app: f5-guardrail-webhook } } }
