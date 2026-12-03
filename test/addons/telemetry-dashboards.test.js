@@ -7,10 +7,10 @@ const dashboard = JSON.parse(
 const rowIndex = title => dashboard.panels.findIndex(p => p.type === 'row' && p.title === title);
 
 describe('security audit dashboard, Third-party Guardrails row', () => {
-  test('row sits at y 40 as the last row', () => {
+  test('row sits at y 32 as the last row', () => {
     const row = dashboard.panels[rowIndex('Third-party Guardrails')];
     expect(row).toBeDefined();
-    expect(row.gridPos.y).toBe(40);
+    expect(row.gridPos.y).toBe(32);
     const rows = dashboard.panels.filter(p => p.type === 'row');
     expect(rows.at(-1)).toBe(row);
   });
