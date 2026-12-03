@@ -19,21 +19,28 @@ spec:
       participant WH as F5 Guardrail Webhook
       participant F5 as F5 AI Guardrails
       participant LLM as OpenAI
+      Note over WH: Exports scan metrics to Prometheus
       Client->>AGW: request
-      AGW->>WH: pre-hook (check input)
-      WH->>F5: scan prompt
-      F5-->>WH: blocked (scanner match)
-      WH-->>AGW: blocked
-      AGW-->>Client: 403 blocked
-      F5-->>WH: allowed (redacted if matched)
-      WH-->>AGW: allowed
-      AGW->>LLM: forward request
-      LLM-->>AGW: response
-      AGW->>WH: post-hook (check output)
-      WH->>F5: scan response
-      F5-->>WH: allowed/redacted
-      WH-->>AGW: safe response
-      AGW-->>Client: safe response
+      AGW->>WH: pre-hook (check prompt)
+      alt webhook unreachable
+        AGW-->>Client: error (FailClosed)
+      else blocking scanner matches
+        WH->>F5: scan prompt
+        F5-->>WH: blocked
+        WH-->>AGW: reject
+        AGW-->>Client: 403 blocked by F5 AI Guardrails
+      else allowed
+        WH->>F5: scan prompt
+        F5-->>WH: allowed, PII and card numbers redacted
+        WH-->>AGW: redacted prompt
+        AGW->>LLM: forward prompt
+        LLM-->>AGW: response
+        AGW->>WH: post-hook (check response)
+        WH->>F5: scan response
+        F5-->>WH: allowed, redacted if matched (never blocked)
+        WH-->>AGW: redacted response
+        AGW-->>Client: response
+      end
   steps:
     - title: Add provider
       description: Configure the LLM provider backend and route.
