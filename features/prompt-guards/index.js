@@ -53,6 +53,17 @@ import { policyApiVersion, POLICY_KIND } from '../../src/lib/editions.js';
  * }
  */
 export class PromptGuardsFeature extends Feature {
+  envVars() {
+    if (!this.config.request?.moderation?.openAIModeration) return [];
+    return [
+      {
+        name: 'OPENAI_API_KEY',
+        required: true,
+        description: 'OpenAI API key, for the moderation API',
+      },
+    ];
+  }
+
   validate() {
     return true;
   }

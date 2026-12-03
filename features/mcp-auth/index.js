@@ -1,4 +1,4 @@
-import { Feature, FeatureManager } from '../../src/lib/feature.js';
+import { Feature, FeatureManager, KEYCLOAK_ADMIN_ENV_VARS } from '../../src/lib/feature.js';
 import { KubernetesHelper, CommandRunner } from '../../src/lib/common.js';
 import {
   policyApiVersion,
@@ -122,6 +122,12 @@ export class McpAuthFeature extends Feature {
 
   getFeaturePath() {
     return 'mcp-auth';
+  }
+
+  envVars() {
+    const usesAdminApi =
+      this.configureDynamicRegistration || this.grantAudienceToClients.length > 0;
+    return usesAdminApi ? KEYCLOAK_ADMIN_ENV_VARS : [];
   }
 
   validate() {

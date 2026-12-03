@@ -33,13 +33,24 @@ export class ElicitationSecretFeature extends Feature {
     this.secretName = config.secretName || 'elicitation-oauth';
     this.provider = (config.provider || 'github').toLowerCase();
 
-    const clientSecretEnvVar =
+    this.clientSecretEnvVar =
       config.clientSecretEnvVar || `${this.provider.toUpperCase()}_CLIENT_SECRET`;
-    this.clientSecret = config.clientSecret || process.env[clientSecretEnvVar] || '';
+    this.clientSecret = config.clientSecret || process.env[this.clientSecretEnvVar] || '';
   }
 
   getFeaturePath() {
     return 'elicitation-secret';
+  }
+
+  envVars() {
+    if (this.config.clientSecret) return [];
+    return [
+      {
+        name: this.clientSecretEnvVar,
+        required: true,
+        description: `${this.provider} OAuth app client secret`,
+      },
+    ];
   }
 
   validate() {

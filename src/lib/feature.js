@@ -10,6 +10,20 @@ const __dirname = dirname(__filename);
 const PROJECT_ROOT = join(__dirname, '../..');
 const DEFAULT_NAMESPACE = process.env.AGENTGATEWAY_NAMESPACE || 'agentgateway-system';
 
+/** Keycloak admin credentials, for features that call the Keycloak admin API at deploy time. */
+export const KEYCLOAK_ADMIN_ENV_VARS = [
+  {
+    name: 'KEYCLOAK_ADMIN_USERNAME',
+    required: true,
+    description: 'Keycloak master realm bootstrap admin username',
+  },
+  {
+    name: 'KEYCLOAK_ADMIN_PASSWORD',
+    required: true,
+    description: 'Keycloak master realm bootstrap admin password',
+  },
+];
+
 /**
  * Kubernetes label values must be <=63 chars, limited to alphanumeric/-/_/., and must start
  * and end with an alphanumeric character - an unsanitized usecase/walkthrough name violating
@@ -73,6 +87,16 @@ export class Feature {
    */
   setSpinner(spinner) {
     this.spinner = spinner;
+  }
+
+  /**
+   * Env vars this feature reads at deploy time, surfaced in the runbook's env var table.
+   * Subclasses that read process.env override this, resolving config-driven names
+   * (e.g. clientSecretEnvVar) from the constructed instance.
+   * @returns {Array<{name: string, required: boolean, description: string}>}
+   */
+  envVars() {
+    return [];
   }
 
   /**
@@ -811,6 +835,23 @@ export class FeatureManager {
   static getSupportedEditions(name) {
     const FeatureClass = this.features.get(name);
     return FeatureClass ? FeatureClass.SUPPORTED_EDITIONS : [];
+  }
+
+  /**
+   * Env vars a registered feature reads when deployed with the given config.
+   * @param {string} name - Feature name
+   * @param {Object} [config] - Feature config, as it appears in a usecase step
+   * @returns {Array<{name: string, required: boolean, description: string}>} [] if unregistered
+   */
+  static envVars(name, config = {}) {
+    const FeatureClass = this.features.get(name);
+    if (!FeatureClass) return [];
+    const feature = new FeatureClass(name, {
+      namespace: this.defaultNamespace,
+      ...config,
+      dryRun: true,
+    });
+    return feature.envVars();
   }
 
   /**

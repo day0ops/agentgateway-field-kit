@@ -39,6 +39,22 @@ const METRICS_PORT = 9464;
 export class F5GuardrailFeature extends Feature {
   static SUPPORTED_EDITIONS = ['enterprise'];
 
+  envVars() {
+    return [
+      { name: 'F5_AISEC_URL', required: true, description: 'F5 AI Guardrails console base URL' },
+      { name: 'F5_AISEC_TOKEN', required: true, description: 'F5 AI Guardrails API token' },
+      ...(this.f5Config.projectName
+        ? []
+        : [
+            {
+              name: 'CAI_PROJECT',
+              required: true,
+              description: 'F5 AI Guardrails project id, friendlyId, or name',
+            },
+          ]),
+    ];
+  }
+
   validate() {
     return true;
   }

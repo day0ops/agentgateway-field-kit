@@ -106,6 +106,17 @@ export class McpEnterpriseFeature extends Feature {
     return this.auth?.secretRef || { name: this.authSecretName, key: this.authSecretKey };
   }
 
+  envVars() {
+    if (!this.auth?.valueEnvVar || this.auth.value || this.auth.secretRef) return [];
+    return [
+      {
+        name: this.auth.valueEnvVar,
+        required: true,
+        description: `${this.auth.header} header value for MCP backend '${this.backendName}'`,
+      },
+    ];
+  }
+
   validate() {
     const validToolModes = ['Standard', 'Search', 'Code', 'CodeSearch'];
     if (this.toolMode && !validToolModes.includes(this.toolMode)) {

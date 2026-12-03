@@ -79,6 +79,37 @@ export class AgentgatewayDemoWizardFeature extends Feature {
     return this.name;
   }
 
+  envVars() {
+    return [
+      { name: 'OPENAI_API_KEY', required: true, description: 'OpenAI API key' },
+      {
+        name: 'OAUTH_TOKEN_EXCHANGE_CLIENT_SECRET',
+        required: true,
+        description: 'OAuth token exchange client secret',
+      },
+      {
+        name: 'AGW_DEMO_WIZARD_USER_PASSWORD',
+        required: false,
+        description: "Demo-login password, must match the realm user's (default: 'Password1!')",
+      },
+      {
+        name: 'TENANT_ACME_CLIENT_SECRET',
+        required: false,
+        description: "acme org realm client secret (default: 'acme-team-eng-secret')",
+      },
+      {
+        name: 'TENANT_GLOBEX_CLIENT_SECRET',
+        required: false,
+        description: "globex org realm client secret (default: 'globex-team-sales-secret')",
+      },
+      {
+        name: 'TENANT_INITECH_CLIENT_SECRET',
+        required: false,
+        description: "initech org realm client secret (default: 'initech-team-dev-secret')",
+      },
+    ];
+  }
+
   validate() {
     const required = ['OPENAI_API_KEY', 'OAUTH_TOKEN_EXCHANGE_CLIENT_SECRET'];
     const missing = required.filter(v => !process.env[v]);

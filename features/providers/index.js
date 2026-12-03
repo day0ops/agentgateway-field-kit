@@ -8,6 +8,20 @@ import {
   POLICY_KIND,
 } from '../../src/lib/editions.js';
 
+const PROVIDER_ENV_VAR_DESCRIPTIONS = {
+  OPENAI_API_KEY: 'OpenAI API key',
+  ANTHROPIC_API_KEY: 'Anthropic API key',
+  AZURE_OPENAI_API_KEY: 'Azure OpenAI API key',
+  GEMINI_API_KEY: 'Gemini API key',
+  GOOGLE_APPLICATION_CREDENTIALS:
+    'GCP access token for Vertex AI (a bearer token, not a key file path)',
+  AWS_BEDROCK_API_KEY: 'AWS Bedrock API key',
+  AWS_ACCESS_KEY_ID: 'AWS access key ID',
+  AWS_SECRET_ACCESS_KEY: 'AWS secret access key',
+  OPENAI_COMPATIBLE_API_KEY: 'API key for the OpenAI-compatible endpoint',
+  TYPESAFE_API_KEY: 'TypeSafe API key',
+};
+
 /**
  * Providers Feature
  *
@@ -1343,6 +1357,58 @@ export class ProvidersFeature extends Feature {
     };
 
     return envVarMap[name] || [`${String(name).toUpperCase().replace(/-/g, '_')}_API_KEY`];
+  }
+
+  /**
+   * Env vars one provider entry reads: its required credentials from getRequiredEnvVars()
+   * plus the env fallbacks getBackendLLMConfig()/createBedrockSecret() read when config omits them.
+   * @param {string|Object} provider - Provider name or provider config object
+   * @returns {Array<{name: string, required: boolean, description: string}>}
+   */
+  providerEnvVars(provider) {
+    const config = typeof provider === 'string' ? { name: provider } : provider;
+    const name = config.providerName || config.name;
+    const required = this.getRequiredEnvVars(config).map(envVar => ({
+      name: envVar,
+      required: true,
+      description: PROVIDER_ENV_VAR_DESCRIPTIONS[envVar] || `${name} provider API key`,
+    }));
+
+    const fallbacks = [];
+    if (name === 'azure-openai' && !config.endpoint) {
+      fallbacks.push({
+        name: 'AZURE_OPENAI_ENDPOINT',
+        required: true,
+        description: 'Azure OpenAI endpoint URL',
+      });
+    }
+    if (name === 'vertex-ai') {
+      if (!config.projectId) {
+        fallbacks.push({ name: 'GCP_PROJECT', required: true, description: 'GCP project ID' });
+      }
+      if (!config.location) {
+        fallbacks.push({
+          name: 'GCP_LOCATION',
+          required: false,
+          description: 'GCP region (default: us-central1)',
+        });
+      }
+    }
+    if (name === 'bedrock' && config.authMode === 'credentials') {
+      fallbacks.push({
+        name: 'AWS_SESSION_TOKEN',
+        required: false,
+        description: 'AWS session token, for temporary credentials',
+      });
+    }
+    return [...required, ...fallbacks];
+  }
+
+  envVars() {
+    const providers = this.useGroups
+      ? this.groups.flatMap(group => group.providers || [])
+      : this.normalizedProviders;
+    return providers.flatMap(provider => this.providerEnvVars(provider));
   }
 
   /**

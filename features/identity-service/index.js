@@ -1,4 +1,4 @@
-import { Feature } from '../../src/lib/feature.js';
+import { Feature, KEYCLOAK_ADMIN_ENV_VARS } from '../../src/lib/feature.js';
 import { CommandRunner, KubernetesHelper } from '../../src/lib/common.js';
 import { EDITION_OCI_REGISTRY } from '../../src/lib/editions.js';
 
@@ -85,6 +85,10 @@ export class IdentityServiceFeature extends Feature {
 
   getFeaturePath() {
     return 'identity-service';
+  }
+
+  envVars() {
+    return KEYCLOAK_ADMIN_ENV_VARS;
   }
 
   validate() {

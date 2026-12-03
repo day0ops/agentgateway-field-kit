@@ -143,6 +143,17 @@ export class OauthTokenExchangeFeature extends Feature {
     return `${this.prefix}-client-secret`;
   }
 
+  envVars() {
+    if (this.clientAuth.clientSecret) return [];
+    return [
+      {
+        name: this.clientAuth.clientSecretEnvVar || 'OAUTH_TOKEN_EXCHANGE_CLIENT_SECRET',
+        required: true,
+        description: 'OAuth token exchange client secret',
+      },
+    ];
+  }
+
   async deploy() {
     if (this.targetRefs.length === 0) {
       throw new Error('oauth-token-exchange requires at least one entry in config.targetRefs');

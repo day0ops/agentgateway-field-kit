@@ -41,6 +41,12 @@ import { policyApiVersion, POLICY_KIND } from '../../src/lib/editions.js';
  * }
  */
 export class GuardrailWebhookFeature extends Feature {
+  envVars() {
+    return [
+      { name: 'OPIK_API_KEY', required: true, description: 'Opik API key for guardrail tracing' },
+    ];
+  }
+
   validate() {
     return true;
   }

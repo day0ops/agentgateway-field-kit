@@ -37,6 +37,12 @@ export class LoadBalancingFeature extends Feature {
     });
   }
 
+  envVars() {
+    return this.providers.flatMap(p =>
+      this._providerHelper.providerEnvVars({ ...p, providerName: p.name })
+    );
+  }
+
   validate() {
     if (!this.providers || this.providers.length < 2) {
       throw new Error('load-balancing: at least 2 providers required for load balancing');
