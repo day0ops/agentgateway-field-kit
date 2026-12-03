@@ -344,7 +344,7 @@ export class RunbookBuilder {
     }
 
     // Collapsible bash exports block for copy-paste convenience
-    if (dedupedExports.length > 0) {
+    if (dedupedVars.length > 0 || dedupedExports.length > 0) {
       const exportGroupOrder = ['versions', 'registry', 'settings', 'endpoints'];
       const groupComments = {
         versions: '# Component versions',
@@ -363,7 +363,20 @@ export class RunbookBuilder {
       lines.push('<summary>Copy-paste export block</summary>');
       lines.push('');
       lines.push('```bash');
-      let currentExportGroup = null;
+      // Optional credentials stay commented out so pasting doesn't blank a value already set.
+      const isRequired = v => v.required === true || v.required === 'true';
+      const requiredVars = dedupedVars.filter(isRequired);
+      const optionalVars = dedupedVars.filter(v => !isRequired(v));
+      if (requiredVars.length > 0) {
+        lines.push('# Credentials');
+        requiredVars.forEach(v => lines.push(`export ${v.name}=""`));
+      }
+      if (optionalVars.length > 0) {
+        if (requiredVars.length > 0) lines.push('');
+        lines.push('# Optional credentials');
+        optionalVars.forEach(v => lines.push(`# export ${v.name}=""`));
+      }
+      let currentExportGroup = dedupedVars.length > 0 ? 'credentials' : null;
       for (const e of sortedExports) {
         const group = e.group || 'settings';
         if (group !== currentExportGroup) {

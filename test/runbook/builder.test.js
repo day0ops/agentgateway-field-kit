@@ -67,8 +67,8 @@ describe('RunbookBuilder', () => {
       { name: 'FOO', required: true, description: 'duplicate' },
       { name: 'BAR', required: false, description: 'bar' },
     ]);
-    const matches = section.match(/FOO/g);
-    expect(matches.length).toBe(1);
+    expect(section.match(/\| `FOO` \|/g).length).toBe(1);
+    expect(section.match(/export FOO=/g).length).toBe(1);
     expect(section).toContain('BAR');
   });
 
@@ -97,6 +97,28 @@ describe('RunbookBuilder', () => {
     expect(section).toContain('export MY_NS="default"');
     expect(section).toContain('# Component versions');
     expect(section).toContain('# Kubernetes settings');
+  });
+
+  test('_renderEnvVarsSection puts credentials in the export block, optional ones commented out', async () => {
+    const builder = new RunbookBuilder({ title: 'T', addons: [], providers: [], labs: [] });
+    const section = builder._renderEnvVarsSection(
+      [
+        { name: 'F5_AISEC_URL', required: true, description: 'url' },
+        { name: 'GCP_LOCATION', required: false, description: 'loc' },
+      ],
+      [{ key: 'MY_NS', value: 'default', group: 'settings' }]
+    );
+    const block = section.slice(section.indexOf('```bash'));
+    expect(block).toContain('# Credentials\nexport F5_AISEC_URL=""');
+    expect(block).toContain('# Optional credentials\n# export GCP_LOCATION=""');
+    expect(block.indexOf('F5_AISEC_URL')).toBeLessThan(block.indexOf('MY_NS'));
+  });
+
+  test('_renderEnvVarsSection renders the export block with only credentials', async () => {
+    const builder = new RunbookBuilder({ title: 'T', addons: [], providers: [], labs: [] });
+    const section = builder._renderEnvVarsSection([{ name: 'FOO', required: true }]);
+    expect(section).toContain('Copy-paste export block');
+    expect(section).toContain('export FOO=""');
   });
 
   test('build() env vars section contains categorized table and collapsible export block', async () => {
