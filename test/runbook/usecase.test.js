@@ -259,6 +259,8 @@ describe('UseCaseAdapter', () => {
     expect(section).toContain(
       '**Expect:** status=success, notContains=["S1234567A","andy.tan@mail.com","8123 4567"]'
     );
+    expect(section).toContain('#### Block Prompt Injection');
+    expect(section).toContain('**Expect:** status=blocked, reason="F5 AI Guardrails"');
   });
 
   test('generate(timeouts-and-retries) renders setup/teardown steps in Test It', async () => {
