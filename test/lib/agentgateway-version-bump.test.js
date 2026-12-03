@@ -32,6 +32,6 @@ describe('agentgateway version bump scope', () => {
     const profile = await ProfileManager.load(
       `${ProfileManager.PROFILES_DIR}/eks-opensource-agentgateway.yaml`
     );
-    expect(profile.agentgateway.version).toBe('1.6.0');
+    expect(profile.agentgateway.version).toBe('1.8.1');
   });
 });

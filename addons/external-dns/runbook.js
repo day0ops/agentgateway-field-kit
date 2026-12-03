@@ -1,6 +1,6 @@
 // addons/external-dns/runbook.js
 
-const EXTERNAL_DNS_VERSION = '1.22.0';
+const EXTERNAL_DNS_VERSION = '1.24.0';
 
 export function envVarsFor(cfg) {
   const c = cfg || {};
