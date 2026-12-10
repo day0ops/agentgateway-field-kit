@@ -5,19 +5,33 @@ const BUMPED = [
   'agentgateway-with-keycloak',
   'eks-enterprise-agentgateway-complete',
   'eks-enterprise-agentgateway-minimal',
+  'local-single-cluster',
+];
+
+// The lts-* profiles track whichever release Solo.io designates as the LTS
+// chart release, not the rolling/bleeding-edge train the profiles above use.
+const LTS = [
+  'eks-enterprise-agentgateway-lts-bare',
   'eks-enterprise-agentgateway-lts-complete',
   'eks-enterprise-agentgateway-lts-minimal',
-  'local-single-cluster',
 ];
 
 const UNCHANGED = [['agentgateway-custom-version', '2.1.1']];
 
 describe('agentgateway version bump scope', () => {
   for (const name of BUMPED) {
-    test(`${name} is pinned to v2026.11.1`, async () => {
+    test(`${name} is pinned to v2026.12.1`, async () => {
       const profile = await ProfileManager.load(`${ProfileManager.PROFILES_DIR}/${name}.yaml`);
-      expect(profile.agentgateway.version).toBe('v2026.11.1');
-      expect(profile['agentgateway-crds'].version).toBe('v2026.11.1');
+      expect(profile.agentgateway.version).toBe('v2026.12.1');
+      expect(profile['agentgateway-crds'].version).toBe('v2026.12.1');
+    });
+  }
+
+  for (const name of LTS) {
+    test(`${name} is pinned to the designated LTS release v2026.11.1-patch.1`, async () => {
+      const profile = await ProfileManager.load(`${ProfileManager.PROFILES_DIR}/${name}.yaml`);
+      expect(profile.agentgateway.version).toBe('v2026.11.1-patch.1');
+      expect(profile['agentgateway-crds'].version).toBe('v2026.11.1-patch.1');
     });
   }
 
