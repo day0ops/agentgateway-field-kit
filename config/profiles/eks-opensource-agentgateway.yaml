@@ -20,7 +20,7 @@ spec:
     ociRegistry: oci://cr.agentgateway.dev/charts
 
   gatewayApi:
-    version: v1.6.3
+    version: v1.7.0
     channel: experimental
 
   helmValues:

@@ -12,9 +12,9 @@ import {
 import { AgentGatewayManager } from '../agentgateway.js';
 
 // Defaults mirror src/lib/agentgateway.js constants
-const AGW_VERSION = process.env.AGENTGATEWAY_VERSION || '2.1.1';
+const AGW_VERSION = process.env.AGENTGATEWAY_VERSION || 'v2026.12.1';
 const AGW_NAMESPACE = process.env.AGENTGATEWAY_NAMESPACE || 'agentgateway-system';
-const GATEWAY_API_VERSION = process.env.GATEWAY_API_VERSION || 'v1.4.0';
+const GATEWAY_API_VERSION = process.env.GATEWAY_API_VERSION || 'v1.7.0';
 
 /**
  * Resolve version/registry/release fields from optional profile data.

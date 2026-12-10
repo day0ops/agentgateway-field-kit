@@ -11,17 +11,17 @@ spec:
   infra: eks-single-cluster
 
   agentgateway:
-    version: v2026.11.1
+    version: v2026.12.1
     ociRegistry: oci://us-docker.pkg.dev/solo-public/enterprise-agentgateway/charts
 
   agentgateway-crds:
-    version: v2026.11.1
+    version: v2026.12.1
     ociRegistry: oci://us-docker.pkg.dev/solo-public/enterprise-agentgateway/charts
     helmValues:
       installAgentgatewayModelCRD: true
 
   gatewayApi:
-    version: v1.6.3
+    version: v1.7.0
     channel: experimental
 
   helmValues:

@@ -27,11 +27,11 @@ describe('AgentGatewayManager.resolveVersionAndRegistry', () => {
     const result = AgentGatewayManager.resolveVersionAndRegistry({});
     expect(result).toEqual({
       edition: 'enterprise',
-      version: '2.1.1',
+      version: 'v2026.12.1',
       ociRegistry: ENTERPRISE_OCI,
-      gatewayApiVersion: 'v1.4.0',
+      gatewayApiVersion: 'v1.7.0',
       gatewayApiChannel: 'standard',
-      crdsVersion: '2.1.1',
+      crdsVersion: 'v2026.12.1',
       crdsOciRegistry: ENTERPRISE_OCI,
       crdsHelmValues: null,
       releaseName: 'enterprise-agentgateway',
