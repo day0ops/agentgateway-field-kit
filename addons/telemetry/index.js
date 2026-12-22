@@ -17,7 +17,7 @@ const DASHBOARDS_DIR = join(__dirname, 'dashboards');
 // Helm chart versions
 const PROMETHEUS_STACK_VERSION = '96.9.1';
 const LOKI_VERSION = '7.7.0';
-const TEMPO_DISTRIBUTED_VERSION = '1.61.3';
+const TEMPO_DISTRIBUTED_VERSION = '2.26.2';
 const ALLOY_VERSION = '1.17.0';
 const OTEL_COLLECTOR_VERSION = '0.185.0';
 
@@ -389,10 +389,12 @@ export class TelemetryFeature extends Feature {
     try {
       await CommandRunner.run(
         'helm',
-        ['repo', 'add', 'grafana', 'https://grafana.github.io/helm-charts'],
+        ['repo', 'add', 'grafana-community', 'https://grafana-community.github.io/helm-charts/'],
         { ignoreError: true }
       );
-      await CommandRunner.run('helm', ['repo', 'update', 'grafana'], { ignoreError: true });
+      await CommandRunner.run('helm', ['repo', 'update', 'grafana-community'], {
+        ignoreError: true,
+      });
     } catch (_error) {
       // Repo might already exist
     }
@@ -401,7 +403,7 @@ export class TelemetryFeature extends Feature {
       'upgrade',
       '-i',
       'tempo',
-      'grafana/tempo-distributed',
+      'grafana-community/tempo-distributed',
       '-n',
       this.telemetryNamespace,
       '--version',

@@ -10,7 +10,7 @@ export function envVarsFor(_cfg) {
 export function envExportsFor(_cfg) {
   return [
     { key: 'PROMETHEUS_STACK_VERSION', value: '96.9.1', group: 'versions' },
-    { key: 'TEMPO_VERSION', value: '1.61.3', group: 'versions' },
+    { key: 'TEMPO_VERSION', value: '2.26.2', group: 'versions' },
     { key: 'LOKI_VERSION', value: '7.7.0', group: 'versions' },
     { key: 'ALLOY_VERSION', value: '1.17.0', group: 'versions' },
     { key: 'TELEMETRY_NAMESPACE', value: 'telemetry', group: 'settings' },
@@ -32,6 +32,7 @@ export async function generate(_subIndex, _cfg) {
     'helm repo add prometheus-community https://prometheus-community.github.io/helm-charts'
   );
   lines.push('helm repo add grafana https://grafana.github.io/helm-charts');
+  lines.push('helm repo add grafana-community https://grafana-community.github.io/helm-charts/');
   lines.push('helm repo update');
   lines.push('```');
   lines.push('');
@@ -51,7 +52,7 @@ export async function generate(_subIndex, _cfg) {
   lines.push('#### Install tempo-distributed');
   lines.push('');
   lines.push('```bash');
-  lines.push('helm upgrade -i tempo grafana/tempo-distributed \\');
+  lines.push('helm upgrade -i tempo grafana-community/tempo-distributed \\');
   lines.push('  -n ${TELEMETRY_NAMESPACE} \\');
   lines.push('  --version ${TEMPO_VERSION} \\');
   lines.push('  -f addons/telemetry/config/tempo-values.yaml \\');

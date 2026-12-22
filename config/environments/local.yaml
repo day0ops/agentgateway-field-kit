@@ -27,7 +27,7 @@ spec:
       loki:
         version: 7.7.0
       tempo:
-        version: 1.61.3
+        version: 2.26.2
       alloy:
         version: 1.17.0
       otel:

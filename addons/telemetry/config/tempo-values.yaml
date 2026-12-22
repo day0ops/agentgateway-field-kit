@@ -1,5 +1,5 @@
 # Helm values for Grafana Tempo Distributed
-# https://github.com/grafana/helm-charts/tree/main/charts/tempo-distributed
+# https://github.com/grafana-community/helm-charts/tree/main/charts/tempo-distributed
 
 # Disable minio - use local storage for simplicity
 minio:
