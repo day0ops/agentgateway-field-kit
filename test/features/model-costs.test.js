@@ -1,8 +1,18 @@
 import { test, expect, describe } from 'bun:test';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import '../../features/index.js';
 import { FeatureManager } from '../../src/lib/feature.js';
 import { ModelCostsFeature } from '../../features/model-costs/index.js';
+
+// One dry-run doc is a comment-only placeholder (the live-patch step can't be
+// previewed without the cluster); js-yaml throws on comment-only content.
+const tryLoad = d => {
+  try {
+    return yaml.load(d);
+  } catch {
+    return undefined;
+  }
+};
 
 const catalog = {
   providers: {
@@ -28,9 +38,9 @@ describe('ModelCostsFeature', () => {
   test('catalog round-trips into the ConfigMap and EnterpriseAgentgatewayParameters references it', async () => {
     const docs = await FeatureManager.deploy('model-costs', { catalog }, { dryRun: true });
 
-    const configMapDoc = docs.map(d => yaml.load(d)).find(d => d?.kind === 'ConfigMap');
+    const configMapDoc = docs.map(d => tryLoad(d)).find(d => d?.kind === 'ConfigMap');
     const parametersDoc = docs
-      .map(d => yaml.load(d))
+      .map(d => tryLoad(d))
       .find(d => d?.kind === 'EnterpriseAgentgatewayParameters');
 
     expect(configMapDoc).toBeTruthy();
@@ -55,9 +65,9 @@ describe('ModelCostsFeature', () => {
       { dryRun: true }
     );
 
-    const configMapDoc = docs.map(d => yaml.load(d)).find(d => d?.kind === 'ConfigMap');
+    const configMapDoc = docs.map(d => tryLoad(d)).find(d => d?.kind === 'ConfigMap');
     const parametersDoc = docs
-      .map(d => yaml.load(d))
+      .map(d => tryLoad(d))
       .find(d => d?.kind === 'EnterpriseAgentgatewayParameters');
 
     expect(configMapDoc.metadata.name).toBe('custom-catalog');
@@ -128,7 +138,7 @@ describe('ModelCostsFeature edition branching', () => {
   test('edition: enterprise (default) still emits EnterpriseAgentgatewayParameters', async () => {
     const docs = await FeatureManager.deploy('model-costs', { catalog }, { dryRun: true });
     const parametersDoc = docs
-      .map(d => yaml.load(d))
+      .map(d => tryLoad(d))
       .find(d => d?.kind === 'EnterpriseAgentgatewayParameters');
 
     expect(parametersDoc).toBeTruthy();
@@ -141,7 +151,7 @@ describe('ModelCostsFeature edition branching', () => {
       { catalog },
       { dryRun: true, edition: 'opensource' }
     );
-    const parsed = docs.map(d => yaml.load(d));
+    const parsed = docs.map(d => tryLoad(d));
     const configMapDoc = parsed.find(d => d?.kind === 'ConfigMap');
     const parametersDoc = parsed.find(d => d?.kind === 'AgentgatewayParameters');
 

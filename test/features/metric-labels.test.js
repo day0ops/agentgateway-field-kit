@@ -1,5 +1,5 @@
 import { test, expect, describe, beforeEach } from 'bun:test';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import '../../features/index.js';
 import { FeatureManager } from '../../src/lib/feature.js';
 import { MetricLabelsFeature } from '../../features/metric-labels/index.js';

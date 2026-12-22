@@ -2,7 +2,7 @@
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { PROJECT_ROOT } from '../paths.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import {
   EDITION_BASE_NAME,
   EDITION_RELEASE_NAME,

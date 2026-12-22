@@ -2,7 +2,7 @@ import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
 import { Feature, FeatureManager, PolicyRegistry } from '../../src/lib/feature.js';
 import { EDITIONS } from '../../src/lib/editions.js';
 import { KubernetesHelper, Logger } from '../../src/lib/common.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 
 class DummyBothFeature extends Feature {
   static lastDeployedEdition = null;

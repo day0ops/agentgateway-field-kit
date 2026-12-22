@@ -10,7 +10,7 @@ import { readFile, writeFile, unlink } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { ProfileManager } from './profiles.js';
 import { FeatureManager } from './feature.js';
 import {

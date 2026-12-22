@@ -4,7 +4,7 @@ import { join, basename } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import chalk from 'chalk';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { Prompts } from './prompts.js';
 import { EnvironmentManager } from './environment.js';
 import { ProfileSchema } from './profile-schema.js';

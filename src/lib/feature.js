@@ -1,5 +1,5 @@
 import { Logger, KubernetesHelper, SpinnerLogger } from './common.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { readFile } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';

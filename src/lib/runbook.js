@@ -1,5 +1,5 @@
 import { readFile } from 'fs/promises';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { InstallAdapter } from './runbook-adapters/install.js';
 import { AddonAdapter } from './runbook-adapters/addon.js';
 import { ProviderAdapter } from './runbook-adapters/provider.js';
