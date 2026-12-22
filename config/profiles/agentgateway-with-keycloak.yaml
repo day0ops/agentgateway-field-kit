@@ -16,7 +16,7 @@ spec:
     ociRegistry: oci://us-docker.pkg.dev/solo-public/enterprise-agentgateway/charts
 
   gatewayApi:
-    version: v1.7.0
+    version: v1.7.1
     channel: experimental
 
   helmValues:

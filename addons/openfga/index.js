@@ -10,8 +10,8 @@ const __dirname = dirname(__filename);
 const CONFIG_DIR = join(__dirname, 'config');
 
 const OPENFGA_CHART_REPO = 'https://openfga.github.io/helm-charts';
-const OPENFGA_CHART_VERSION = '0.4.1';
-const OPENFGA_VERSION = 'v1.22.1';
+const OPENFGA_CHART_VERSION = '0.4.4';
+const OPENFGA_VERSION = 'v1.23.1';
 const OPENFGA_HTTP_PORT = 8080;
 const STORE_NAME = 'agentgateway-demo';
 const BOOTSTRAP_CONFIGMAP_NAME = 'openfga-bootstrap';

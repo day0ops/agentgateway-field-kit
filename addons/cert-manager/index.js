@@ -8,7 +8,7 @@ const __dirname = dirname(__filename);
 const CONFIG_DIR = join(__dirname, 'config');
 
 // Helm chart version
-const CERT_MANAGER_CHART_VERSION = '1.21.3';
+const CERT_MANAGER_CHART_VERSION = '1.22.0';
 
 /**
  * Cert-Manager Feature

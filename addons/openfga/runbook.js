@@ -1,7 +1,7 @@
 // addons/openfga/runbook.js
 
-const OPENFGA_VERSION = 'v1.22.1';
-const OPENFGA_CHART_VERSION = '0.4.1';
+const OPENFGA_VERSION = 'v1.23.1';
+const OPENFGA_CHART_VERSION = '0.4.4';
 
 export function envVarsFor(_cfg) {
   return [];

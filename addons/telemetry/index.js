@@ -15,11 +15,11 @@ const CONFIG_DIR = join(__dirname, 'config');
 const DASHBOARDS_DIR = join(__dirname, 'dashboards');
 
 // Helm chart versions
-const PROMETHEUS_STACK_VERSION = '94.4.1';
+const PROMETHEUS_STACK_VERSION = '96.9.1';
 const LOKI_VERSION = '7.7.0';
 const TEMPO_DISTRIBUTED_VERSION = '1.61.3';
-const ALLOY_VERSION = '1.16.0';
-const OTEL_COLLECTOR_VERSION = '0.184.1';
+const ALLOY_VERSION = '1.17.0';
+const OTEL_COLLECTOR_VERSION = '0.185.0';
 
 /**
  * Telemetry Feature

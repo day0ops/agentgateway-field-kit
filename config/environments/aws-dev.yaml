@@ -32,7 +32,6 @@ spec:
       - 64.226.138.86/32
       - 149.28.68.29/32
       - 107.191.62.86/32
-      - 64.226.138.86/32
       - 209.35.249.70/32
       - 216.238.92.73/32
       - 209.35.248.11/32
@@ -49,26 +48,26 @@ spec:
     stsIssuer: enterprise-agentgateway.agentgateway-system.svc.cluster.local:7777
 
   keycloak:
-    image: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/keycloak:26.7.4
+    image: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/keycloak:26.8.3
     scheme: https
     loginTheme: keycloak-soloio-login-theme
 
   addons:
     cert-manager:
-      version: 1.21.3
+      version: 1.22.0
     external-dns:
       version: 1.24.0
     telemetry:
       kube-prom-stack:
-        version: 94.4.1
+        version: 96.9.1
       loki:
         version: 7.7.0
       tempo:
         version: 1.61.3
       alloy:
-        version: 1.16.0
+        version: 1.17.0
       otel:
-        version: 0.184.1
+        version: 0.185.0
 
   # Custom demo images, built and pushed to this GAR repo. Each value is a full
   # repo:tag reference - bump the tag here to roll every usecase forward at once.
@@ -96,7 +95,7 @@ spec:
       ext-mcp-guardrail: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/ext-mcp-guardrail:0.1.2
       f5-guardrail-webhook: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/f5-guardrail-webhook:0.1.0
     openfga:
-      openfga-engine: openfga/openfga:v1.22.1
+      openfga-engine: openfga/openfga:v1.23.1
       openfga-ext-authz: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/openfga-ext-authz:0.1.1
     opaAuthz:
       opa-ext-authz: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/opa-ext-authz:0.1.0
