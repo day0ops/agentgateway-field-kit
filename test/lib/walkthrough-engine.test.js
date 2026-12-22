@@ -1,5 +1,5 @@
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { Feature, FeatureManager, PolicyRegistry } from '../../src/lib/feature.js';
 import { KubernetesHelper } from '../../src/lib/common.js';
 import { EDITION_GATEWAY_NAME } from '../../src/lib/editions.js';

@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile, access } from 'fs/promises';
 import { existsSync, constants as fsConstants } from 'node:fs';
 import { join, basename, relative, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import chalk from 'chalk';
 import logSymbols from 'log-symbols';
 import { Prompts } from './prompts.js';

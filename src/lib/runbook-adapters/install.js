@@ -2,7 +2,7 @@
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { PROJECT_ROOT } from '../paths.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import {
   EDITION_BASE_NAME,
   EDITION_RELEASE_NAME,
@@ -14,7 +14,7 @@ import { AgentGatewayManager } from '../agentgateway.js';
 // Defaults mirror src/lib/agentgateway.js constants
 const AGW_VERSION = process.env.AGENTGATEWAY_VERSION || 'v2026.12.1';
 const AGW_NAMESPACE = process.env.AGENTGATEWAY_NAMESPACE || 'agentgateway-system';
-const GATEWAY_API_VERSION = process.env.GATEWAY_API_VERSION || 'v1.7.0';
+const GATEWAY_API_VERSION = process.env.GATEWAY_API_VERSION || 'v1.7.1';
 
 /**
  * Resolve version/registry/release fields from optional profile data.

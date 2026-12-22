@@ -10,13 +10,13 @@ import {
 import { readFile } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const CONFIG_DIR = join(__dirname, 'config');
 
-const KEYCLOAK_VERSION = '26.7.4';
+const KEYCLOAK_VERSION = '26.8.3';
 const POSTGRES_VERSION = '18.6-alpine';
 
 /**

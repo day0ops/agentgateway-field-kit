@@ -2,7 +2,7 @@ import { readFile, readdir, mkdir } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync } from 'fs';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { Logger } from './common.js';
 import { InfraSchema } from './infra-schema.js';
 import { InfraStateManager } from './infra-state.js';

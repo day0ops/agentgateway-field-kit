@@ -10,7 +10,7 @@ import { readFile, writeFile, unlink } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { ProfileManager } from './profiles.js';
 import { FeatureManager } from './feature.js';
 import {
@@ -31,7 +31,7 @@ const UI_CONFIG_DIR = join(__dirname, 'config', 'agw-ui');
 const INSTALL_STATE_CONFIGMAP = 'agentgateway-install-state';
 const AGENTGATEWAY_NAMESPACE = process.env.AGENTGATEWAY_NAMESPACE || 'agentgateway-system';
 const AGENTGATEWAY_VERSION = process.env.AGENTGATEWAY_VERSION || 'v2026.12.1';
-const GATEWAY_API_VERSION = process.env.GATEWAY_API_VERSION || 'v1.7.0';
+const GATEWAY_API_VERSION = process.env.GATEWAY_API_VERSION || 'v1.7.1';
 const AGENTGATEWAY_OCI_REGISTRY = EDITION_OCI_REGISTRY.enterprise;
 const ENTERPRISE_AGENTGATEWAY_LICENSE = process.env.ENTERPRISE_AGENTGATEWAY_LICENSE;
 

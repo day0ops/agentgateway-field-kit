@@ -2,7 +2,7 @@ import { readdir, readFile } from 'fs/promises';
 import { existsSync } from 'node:fs';
 import { join, basename, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { WalkthroughSchema } from './walkthrough-schema.js';
 import { EnvironmentManager } from './environment.js';
 import { FeatureManager } from './feature.js';

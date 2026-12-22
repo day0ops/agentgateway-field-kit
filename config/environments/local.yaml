@@ -18,20 +18,20 @@ spec:
 
   addons:
     cert-manager:
-      version: 1.21.3
+      version: 1.22.0
     external-dns:
       version: 1.24.0
     telemetry:
       kube-prom-stack:
-        version: 94.4.1
+        version: 96.9.1
       loki:
         version: 7.7.0
       tempo:
-        version: 1.61.3
+        version: 2.26.2
       alloy:
-        version: 1.16.0
+        version: 1.17.0
       otel:
-        version: 0.184.1
+        version: 0.185.0
 
   # Custom demo images, built and pushed to this GAR repo. Each value is a full
   # repo:tag reference - bump the tag here to roll every usecase forward at once.
@@ -59,7 +59,7 @@ spec:
       ext-mcp-guardrail: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/ext-mcp-guardrail:latest
       f5-guardrail-webhook: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/f5-guardrail-webhook:0.1.0
     openfga:
-      openfga-engine: openfga/openfga:v1.22.1
+      openfga-engine: openfga/openfga:v1.23.1
       openfga-ext-authz: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/openfga-ext-authz:latest
     opaAuthz:
       opa-ext-authz: australia-southeast1-docker.pkg.dev/field-engineering-apac/kasunt/opa-ext-authz:latest

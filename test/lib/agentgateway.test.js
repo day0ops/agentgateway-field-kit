@@ -29,7 +29,7 @@ describe('AgentGatewayManager.resolveVersionAndRegistry', () => {
       edition: 'enterprise',
       version: 'v2026.12.1',
       ociRegistry: ENTERPRISE_OCI,
-      gatewayApiVersion: 'v1.7.0',
+      gatewayApiVersion: 'v1.7.1',
       gatewayApiChannel: 'standard',
       crdsVersion: 'v2026.12.1',
       crdsOciRegistry: ENTERPRISE_OCI,

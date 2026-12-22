@@ -4,7 +4,7 @@ import { join, basename } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { existsSync } from 'fs';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { InfraStateManager } from './infra-state.js';
 import { InfraSchema } from './infra-schema.js';
 
