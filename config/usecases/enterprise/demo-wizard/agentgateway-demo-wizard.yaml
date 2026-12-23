@@ -5,7 +5,7 @@ metadata:
   description: |
     Deploys the agentgateway-demo-wizard clickops app (github.com/day0ops/agentgateway-demo-wizard), locked to VPN source ranges behind its own HTTPS Gateway.
 
-    - Routing pillar: pre-provisions the model-by-name, dynamic-tier, and fallback backends it displays
+    - Routing pillar: pre-provisions the model-by-name, dynamic-tier, and fallback backends it displays, plus an `auto` virtual model that lets Jev pick the model for each request
     - Banking auth pillar: real ADK agents and MCP infrastructure demonstrating Impersonation, MCP tool-level RBAC, Delegation (nested act chain), and Elicitation (Stripe sandbox, Interactive + Brokered)
     - Tool-modes pillar: federates Core Banking + stock + currency MCP servers under Standard/Search toolMode routes so the wizard's savings scoreboard measures a real gateway, not a mock - Code/CodeSearch are omitted since the model's generated code isn't deterministic enough for a repeatable demo
     - Multi-tenant isolation pillar: deploys a dedicated agentgateway-tenants Gateway proving cross-tenant entitlement (deny-by-default CEL rule), header-forgery resistance, and independent per-tenant budgets across three Keycloak org realms (acme, globex, initech) on one shared model route - requires a profile with those realms seeded (eks-enterprise-agentgateway-complete, its -lts variant, or agentgateway-with-keycloak)
@@ -62,6 +62,45 @@ spec:
                   - name: routing-fallback-premium
                     providerName: openai
                     model: gpt-4o
+
+    - title: Pre-provision the virtual model
+      description: |
+        Creates the wizard's `auto` model. The gateway asks Jev how hard each prompt is, then sends it to gpt-4o-mini or gpt-4o.
+      features:
+        - name: agentgateway-model
+          config:
+            httpRoute:
+              name: routing-virtual
+              pathPrefix: /chat/auto
+            models:
+              - name: routing-virtual-fast
+                match: gpt-4o-mini
+                provider: openai
+                visibility: Internal
+              - name: routing-virtual-premium
+                match: gpt-4o
+                provider: openai
+                visibility: Internal
+              - name: routing-virtual-auto
+                match: auto
+                virtualModel:
+                  callout:
+                    provider: typesafe
+                    body: |
+                      {
+                        "model": "jev-latest",
+                        "state": {"messages": [llmRequest.messages[size(llmRequest.messages) - 1]]},
+                        "questions": {
+                          "complexity": {
+                            "type": "score",
+                            "instructions": "Rate how much reasoning is needed to answer the latest message well. Greetings and lookups of well-known facts are trivial; multi-step math, code design, and nuanced analysis are hard.",
+                            "criteria": ["Trivial", "Simple", "Moderate", "Hard"]
+                          }
+                        }
+                      }
+                    transformation:
+                      model: 'callout.body.answers.complexity.score < 1.5 ? "gpt-4o-mini" : "gpt-4o"'
+                    fallback: routing-virtual-fast
 
     - title: Deploy LLM provider
       description: |

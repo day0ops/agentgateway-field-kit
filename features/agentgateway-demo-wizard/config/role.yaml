@@ -17,6 +17,9 @@ rules:
       - enterpriseagentgatewayparameters
       - enterpriseagentgatewaybudgets
     verbs: ['get', 'list', 'watch', 'create', 'patch', 'delete']
+  - apiGroups: ['agentgateway.dev']
+    resources: ['agentgatewaymodels']
+    verbs: ['get', 'list', 'watch']
   - apiGroups: ['ratelimit.solo.io']
     resources: ['ratelimitconfigs']
     verbs: ['get', 'list', 'watch', 'create', 'patch', 'delete']

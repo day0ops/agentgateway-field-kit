@@ -51,6 +51,7 @@ describe('AgentgatewayDemoWizardFeature', () => {
             'enterpriseagentgatewaypolicies',
             'enterpriseagentgatewayparameters',
             'enterpriseagentgatewaybudgets',
+            'agentgatewaymodels',
             'ratelimitconfigs',
             'configmaps',
             'secrets',
@@ -59,10 +60,13 @@ describe('AgentgatewayDemoWizardFeature', () => {
             'deployments',
           ].sort()
         );
+        // Models are only ever displayed, never applied by the wizard.
+        const readOnly = ['get', 'list', 'watch'];
         for (const rule of role.rules) {
-          expect(rule.verbs.sort()).toEqual(
-            ['get', 'list', 'watch', 'create', 'patch', 'delete'].sort()
-          );
+          const verbs = rule.resources.includes('agentgatewaymodels')
+            ? readOnly
+            : [...readOnly, 'create', 'patch', 'delete'];
+          expect(rule.verbs.sort()).toEqual(verbs.sort());
         }
 
         expect(findDoc(docs, 'ServiceAccount', 'agentgateway-demo-wizard')).toBeTruthy();

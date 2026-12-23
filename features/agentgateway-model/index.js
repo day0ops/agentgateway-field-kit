@@ -1,5 +1,6 @@
 import { Feature, FeatureManager } from '../../src/lib/feature.js';
 import { ProvidersFeature } from '../providers/index.js';
+import { BACKEND_API_GROUP, BACKEND_KIND } from '../../src/lib/editions.js';
 
 // AgentgatewayModel ships under agentgateway.dev/v1alpha1 in OSS and
 // enterpriseagentgateway.solo.io/v1alpha1 in enterprise docs/builds. Verified live against the
@@ -18,6 +19,11 @@ const MODEL_API_VERSION = `${MODEL_GROUP}/v1alpha1`;
 const PROVIDER_ENUM = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
+};
+
+// Decision services a callout virtual model can ask, keyed by provider name.
+const CALLOUT_ENDPOINTS = {
+  typesafe: ProvidersFeature.getTypesafeDefaults(),
 };
 
 // Fixed rule name on the companion HTTPRoute (httpRoute config below) - every model in a given
@@ -45,7 +51,8 @@ const HTTP_ROUTE_RULE_NAME = 'models';
  *
  * Configuration:
  * {
- *   sectionName: string,        // Gateway listener sectionName (default: 'http')
+ *   sectionName: string,        // Gateway listener sectionName (default: 'http', or every listener
+ *                                // when httpRoute is set)
  *   httpRoute: {                 // Optional - attach every model below to this HTTPRoute
  *     name: string,              // instead of straight to the Gateway.
  *     pathPrefix: string,        // Required, and must not be '/' - the docs forbid a root-path
@@ -67,6 +74,12 @@ const HTTP_ROUTE_RULE_NAME = 'models';
  *       weighted: { targets: [{ name, weight }] },
  *       conditional: { targets: [{ when?, name }] },  // last entry with no `when` = fallback
  *       failover: { targets: [{ name, priority }] },  // lower priority number = preferred
+ *       callout: {                         // ask an external decision service which model to use
+ *         provider: 'typesafe',
+ *         body: string,                    // CEL: request sent to the service
+ *         transformation: { model },       // CEL: maps the response to a model's client-facing name
+ *         fallback: string,                // optional, name of the model used when the callout fails
+ *       },
  *     },
  *   }],
  * }
@@ -74,7 +87,7 @@ const HTTP_ROUTE_RULE_NAME = 'models';
 export class AgentgatewayModelFeature extends Feature {
   constructor(name, config) {
     super(name, config);
-    this.sectionName = config.sectionName || 'http';
+    this.sectionName = config.sectionName || (config.httpRoute ? null : 'http');
     this.httpRoute = config.httpRoute || null;
     this.models = config.models || [];
     this._providerHelper = new ProvidersFeature(name, {
@@ -91,9 +104,13 @@ export class AgentgatewayModelFeature extends Feature {
   }
 
   envVars() {
-    return this.models
-      .filter(model => model.provider)
-      .flatMap(model => this._providerHelper.providerEnvVars(model.provider));
+    return this.secretProviders().flatMap(name => this._providerHelper.providerEnvVars(name));
+  }
+
+  /** Unique provider names whose API key secret these models need. */
+  secretProviders() {
+    const names = this.models.map(m => m.provider || m.virtualModel?.callout?.provider);
+    return [...new Set(names.filter(Boolean))];
   }
 
   validate() {
@@ -137,11 +154,22 @@ export class AgentgatewayModelFeature extends Feature {
       }
 
       if (hasVirtual) {
-        const { weighted, conditional, failover } = model.virtualModel;
-        const strategyCount = [weighted, conditional, failover].filter(Boolean).length;
+        const { weighted, conditional, failover, callout } = model.virtualModel;
+        const strategyCount = [weighted, conditional, failover, callout].filter(Boolean).length;
         if (strategyCount !== 1) {
           throw new Error(
-            `agentgateway-model: virtualModel for '${model.name}' must set exactly one of weighted, conditional, or failover`
+            `agentgateway-model: virtualModel for '${model.name}' must set exactly one of weighted, conditional, failover, or callout`
+          );
+        }
+        if (callout && !CALLOUT_ENDPOINTS[callout.provider]) {
+          throw new Error(
+            `agentgateway-model: unsupported callout provider '${callout.provider}' for '${model.name}' ` +
+              `(supported: ${Object.keys(CALLOUT_ENDPOINTS).join(', ')})`
+          );
+        }
+        if (callout && !callout.transformation?.model) {
+          throw new Error(
+            `agentgateway-model: callout.transformation.model is required for '${model.name}'`
           );
         }
       }
@@ -158,11 +186,12 @@ export class AgentgatewayModelFeature extends Feature {
     if (this.httpRoute) {
       await this.applyCompanionHttpRoute(gatewayRef);
     }
-    const secretsCreated = new Set();
+    for (const providerName of this.secretProviders()) {
+      await this.ensureProviderSecret(providerName);
+    }
 
     for (const model of this.models) {
       if (model.provider) {
-        await this.ensureProviderSecret(model.provider, secretsCreated);
         await this.applyConcreteModel(model, gatewayRef);
       } else {
         await this.applyVirtualModel(model, gatewayRef);
@@ -172,10 +201,7 @@ export class AgentgatewayModelFeature extends Feature {
     this.log('AgentgatewayModel resources configured', 'success');
   }
 
-  async ensureProviderSecret(providerName, secretsCreated) {
-    if (secretsCreated.has(providerName)) return;
-    secretsCreated.add(providerName);
-
+  async ensureProviderSecret(providerName) {
     if (!this.dryRun) {
       const envVars = this._providerHelper.getRequiredEnvVars({
         name: providerName,
@@ -201,7 +227,7 @@ export class AgentgatewayModelFeature extends Feature {
           {
             name: gatewayRef.name,
             namespace: gatewayRef.namespace,
-            sectionName: this.sectionName,
+            ...(this.sectionName ? { sectionName: this.sectionName } : {}),
           },
         ],
         rules: [
@@ -265,7 +291,7 @@ export class AgentgatewayModelFeature extends Feature {
   }
 
   async applyVirtualModel(model, gatewayRef) {
-    const { weighted, conditional, failover } = model.virtualModel;
+    const { weighted, conditional, failover, callout } = model.virtualModel;
     let virtualModel;
     if (weighted) {
       virtualModel = {
@@ -283,6 +309,21 @@ export class AgentgatewayModelFeature extends Feature {
             ...(t.when ? { when: t.when } : {}),
             modelRef: { name: t.name },
           })),
+        },
+      };
+    } else if (callout) {
+      const backendName = await this.applyCalloutBackend(model.name, callout.provider);
+      virtualModel = {
+        callout: {
+          backendRef: {
+            group: BACKEND_API_GROUP[this.edition],
+            kind: BACKEND_KIND[this.edition],
+            name: backendName,
+          },
+          headers: { ':path': JSON.stringify(CALLOUT_ENDPOINTS[callout.provider].path.full) },
+          ...(callout.body ? { body: callout.body } : {}),
+          transformation: callout.transformation,
+          ...(callout.fallback ? { fallback: { modelRef: { name: callout.fallback } } } : {}),
         },
       };
     } else {
@@ -309,6 +350,7 @@ export class AgentgatewayModelFeature extends Feature {
       },
       spec: {
         parentRefs: this.buildParentRefs(gatewayRef),
+        ...(model.match ? { match: { model: model.match } } : {}),
         // Virtual models must be Public and cannot set spec.policies.
         visibility: 'Public',
         virtualModel,
@@ -317,12 +359,44 @@ export class AgentgatewayModelFeature extends Feature {
     this.log(`AgentgatewayModel '${model.name}' created (virtual model)`, 'info');
   }
 
+  /**
+   * Create the backend a callout calls. It has to be a static backend: a callout to an AI
+   * backend never succeeds, so every request would silently use the fallback model.
+   */
+  async applyCalloutBackend(modelName, providerName) {
+    const { host, port } = CALLOUT_ENDPOINTS[providerName];
+    const name = `${modelName}-callout`;
+    await this.applyResource({
+      apiVersion: `${BACKEND_API_GROUP[this.edition]}/v1alpha1`,
+      kind: BACKEND_KIND[this.edition],
+      metadata: {
+        name,
+        namespace: this.namespace,
+        labels: {
+          'app.kubernetes.io/managed-by': 'agentgateway-demo',
+          'agentgateway.dev/feature': this.name,
+        },
+      },
+      spec: {
+        static: { host, port },
+        policies: { auth: { secretRef: { name: `${providerName}-secret` } }, tls: {} },
+      },
+    });
+    return name;
+  }
+
   async cleanup() {
     for (const model of this.models) {
       await this.deleteResource('AgentgatewayModel', model.name, this.namespace);
+      if (model.virtualModel?.callout) {
+        await this.deleteResource(
+          BACKEND_KIND[this.edition],
+          `${model.name}-callout`,
+          this.namespace
+        );
+      }
     }
-    const providersUsed = new Set(this.models.filter(m => m.provider).map(m => m.provider));
-    for (const providerName of providersUsed) {
+    for (const providerName of this.secretProviders()) {
       await this.deleteResource('Secret', `${providerName}-secret`, this.namespace);
     }
     if (this.httpRoute) {
