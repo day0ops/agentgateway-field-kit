@@ -186,3 +186,89 @@ describe('AgentgatewayModelFeature httpRoute attachment', () => {
     ]);
   });
 });
+
+describe('AgentgatewayModelFeature callout virtual models', () => {
+  const calloutModels = () => [
+    { name: 'routing-fast', match: 'gpt-4o-mini', provider: 'openai', visibility: 'Internal' },
+    {
+      name: 'routing-auto',
+      match: 'auto',
+      virtualModel: {
+        callout: {
+          provider: 'typesafe',
+          body: '{"model": "jev-latest"}',
+          transformation: { model: 'callout.body.answers.tier.choice' },
+          fallback: 'routing-fast',
+        },
+      },
+    },
+  ];
+  const deploy = async config =>
+    (await FeatureManager.deploy('agentgateway-model', config, { dryRun: true })).map(d =>
+      yaml.load(d)
+    );
+
+  test('emits a callout that targets its own static backend', async () => {
+    const docs = await deploy({ models: calloutModels() });
+    const auto = docs.find(d => d.metadata.name === 'routing-auto');
+
+    expect(auto.spec.match).toEqual({ model: 'auto' });
+    expect(auto.spec.virtualModel).toEqual({
+      callout: {
+        backendRef: {
+          group: 'enterpriseagentgateway.solo.io',
+          kind: 'EnterpriseAgentgatewayBackend',
+          name: 'routing-auto-callout',
+        },
+        headers: { ':path': '"/v1/systemone"' },
+        body: '{"model": "jev-latest"}',
+        transformation: { model: 'callout.body.answers.tier.choice' },
+        fallback: { modelRef: { name: 'routing-fast' } },
+      },
+    });
+  });
+
+  test('the callout backend is static, with TLS and the provider secret', async () => {
+    const docs = await deploy({ models: calloutModels() });
+    const backend = docs.find(d => d.metadata.name === 'routing-auto-callout');
+
+    expect(backend.kind).toBe('EnterpriseAgentgatewayBackend');
+    expect(backend.spec).toEqual({
+      static: { host: 'api.typesafe.ai', port: 443 },
+      policies: { auth: { secretRef: { name: 'typesafe-secret' } }, tls: {} },
+    });
+    const secrets = docs.filter(d => d.kind === 'Secret').map(d => d.metadata.name);
+    expect(secrets.sort()).toEqual(['openai-secret', 'typesafe-secret']);
+  });
+
+  test('envVars() includes the callout provider key', () => {
+    const feature = new AgentgatewayModelFeature('agentgateway-model', { models: calloutModels() });
+    expect(feature.envVars().map(v => v.name)).toContain('TYPESAFE_API_KEY');
+  });
+
+  test('validate() throws on an unsupported callout provider', () => {
+    const models = calloutModels();
+    models[1].virtualModel.callout.provider = 'openai';
+    const feature = new AgentgatewayModelFeature('agentgateway-model', { models });
+    expect(() => feature.validate()).toThrow(/unsupported callout provider 'openai'/);
+  });
+
+  test('validate() throws when a callout does not select a model', () => {
+    const models = calloutModels();
+    models[1].virtualModel.callout.transformation = {};
+    const feature = new AgentgatewayModelFeature('agentgateway-model', { models });
+    expect(() => feature.validate()).toThrow(/transformation.model is required/);
+  });
+
+  test('httpRoute without a sectionName attaches to every Gateway listener', async () => {
+    const docs = await deploy({
+      httpRoute: { name: 'routing-virtual', pathPrefix: '/chat/auto' },
+      models: calloutModels(),
+    });
+    const route = docs.find(d => d.kind === 'HTTPRoute');
+
+    expect(route.spec.parentRefs).toEqual([
+      { name: 'agentgateway-gw', namespace: 'agentgateway-system' },
+    ]);
+  });
+});
